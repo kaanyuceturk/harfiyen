@@ -25,7 +25,8 @@
   #out .c { background: var(--chg); border-radius: 3px; }
   #out .u { background: var(--unsbg); border-bottom: 2px dotted var(--uns); border-radius: 3px; cursor: pointer; }
   #out .c[data-i] { cursor: pointer; }
-  #out [data-i]:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+  #out span:focus { outline: 0; }
+  #out span:focus-visible, #out .hit { outline: 2px solid var(--accent); outline-offset: 1px; }
   /* Words with three or more spellings open a list. Their mark is placed outside the text flow: it must not change how the pane wraps. */
   #out .m { position: relative; }
   #out .m::after { content: "▾"; position: absolute; right: -.28em; top: -.6em; font-size: .85em; line-height: 1; color: var(--accent); pointer-events: none; }
@@ -43,6 +44,11 @@
   @media (prefers-color-scheme: dark) { button.primary { color: #10231c; } }
   label.chk { display: inline-flex; gap: 6px; align-items: center; color: var(--mute); font-size: .92rem; }
   #stat { color: var(--mute); font-size: .92rem; margin-left: auto; }
+  /* The count of unsure words is a button: each press goes to the next yellow word. It looks like one. */
+  #walk { font-size: inherit; color: inherit; padding: 0 5px; border: 0; border-bottom: 2px dotted var(--uns); border-radius: 3px; background: var(--unsbg); }
+  #walk[hidden] { display: none; }
+  /* On a wide window the row of buttons stays in view under a long text, so the count and "Kopyala" are always at hand. */
+  @media (min-width: 761px) { .bar { position: sticky; bottom: 0; z-index: 5; background: var(--bg); margin: 4px 0 0; padding: 10px 0; } }
   details { margin-top: 18px; background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 10px 14px; }
   summary { cursor: pointer; font-weight: 600; }
   details p { color: var(--mute); font-size: .92rem; margin: 8px 0; }
@@ -65,13 +71,13 @@
     <button class="primary" id="copy">Kopyala</button>
     <button id="clear">Temizle</button>
     <label class="chk"><input type="checkbox" id="force"> Türkçe harfli cümleleri de düzelt</label>
-    <span id="stat"></span>
+    <span id="stat"><span id="done"></span><button type="button" id="walk" title="Sıradaki emin olunamayan kelimeye git" hidden></button></span>
   </div>
   <p class="sub legend"><span style="background:var(--chg)">yeşil</span> değiştirilen kelime ·
      <span style="background:var(--unsbg);border-bottom:2px dotted var(--uns)">sarı</span> emin olunamayan kelime — dokununca diğer seçeneğe geçer; <b>▾</b> işaretli kelimede seçenek listesi açılır.</p>
   <details id="dict">
     <summary>Kişisel sözlük</summary>
-    <p>Her satıra bir kelime yazın (özel isimler, sizin için hep aynı yazılması gereken kelimeler). Örnek: <b>Işık</b>, <b>Çağrı</b>, <b>su</b>. Bu kelimeler hep yazdığınız gibi çıkar. Liste yalnızca bu tarayıcıda saklanır.</p>
+    <p>Her satıra bir kelime yazın (özel isimler, sizin için hep aynı yazılması gereken kelimeler). Örnek: <b>Işık</b>, <b>Çağrı</b>, <b>su</b>. Bu kelimeler hep yazdığınız gibi çıkar. Liste bu tarayıcıda saklanır: tarayıcıyı kapatınca silinmez, ama başka cihazda ya da başka tarayıcıda görünmez; tarayıcı verilerini temizlerseniz silinir. Uzun bir listeniz varsa bir kopyasını ayrıca saklayın.</p>
     <textarea id="words" spellcheck="false"></textarea>
   </details>
   <div id="err"></div>
@@ -86,6 +92,7 @@
   var $ = function (id) { return document.getElementById(id); };
   var inp = $('in'), out = $('out'), stat = $('stat'), words = $('words'), force = $('force');
   var menu = $('menu'), menuFor = null;   // menuFor: index (in last.words) of the word whose list is open
+  var spans = [], walkAt = -1;            // spans: one per entry of last.words; walkAt: the word the count button visited last
   var engine, last = { text: '', words: [] }, picks = {};   // picks: "start:original" -> index into choices
   try { engine = new harfiyen.Harfiyen(); $('ver').textContent = 'harfiyen ' + engine.version; }
   catch (e) { $('err').textContent = 'Yüklenemedi: ' + e.message; return; }
@@ -107,7 +114,7 @@
   }
   function render() {
     closeMenu();
-    out.textContent = '';
+    out.textContent = ''; spans = [];
     var t = last.text, pos = 0, changed = 0, unsure = 0;
     last.words.forEach(function (w, i) {
       out.appendChild(document.createTextNode(t.slice(pos, w.start)));
@@ -116,16 +123,19 @@
       s.textContent = ch[p];
       s.className = (w.unsure && !p) ? 'u' : 'c';
       if (ch.length > 1) {
-        s.setAttribute('data-i', i); s.setAttribute('role', 'button'); s.tabIndex = 0;
+        s.setAttribute('data-i', i); s.setAttribute('role', 'button');
         if (ch.length > 2) { s.className += ' m'; s.setAttribute('aria-haspopup', 'menu'); s.title = ch.length + ' seçenek: ' + ch.join(', '); }
         else s.title = 'Diğer seçenek: ' + ch[(p + 1) % ch.length];
       }
+      s.tabIndex = (w.unsure && !p) ? 0 : -1;   // the Tab key walks through the unsure words only
       if (w.unsure && !p) unsure++;
       if (ch[p] !== w.original) changed++;
-      out.appendChild(s); pos = w.end;
+      out.appendChild(s); spans.push(s); pos = w.end;
     });
     out.appendChild(document.createTextNode(t.slice(pos)));
-    stat.textContent = t ? changed + ' kelime düzeltildi' + (unsure ? ' · ' + unsure + ' kelimeden emin değilim' : '') : '';
+    $('done').textContent = t ? changed + ' kelime düzeltildi' + (unsure ? ' · ' : '') : '';
+    $('walk').textContent = unsure + ' kelimeden emin değilim ›';
+    $('walk').hidden = !t || !unsure;
   }
   function run() {
     engine.user.clear();
@@ -133,7 +143,7 @@
     last = engine.analyze(inp.value, force.checked);
     var keep = {};
     last.words.forEach(function (w) { var k = w.start + ':' + w.original; if (picks[k]) keep[k] = picks[k]; });
-    picks = keep;
+    picks = keep; walkAt = -1;
     render();
   }
   function fit() {                 // the input box grows with its text (it never scrolls inside)
@@ -146,7 +156,25 @@
   window.addEventListener('resize', function () { closeMenu(); fit(); });
   force.addEventListener('change', run);
   words.addEventListener('input', function () { store('harfiyen.words', words.value); later(); });
-  function wordSpan(i) { return out.querySelector('[data-i="' + i + '"]'); }
+  function wordSpan(i) { return spans[i]; }
+  function walk() {                // go to the next unsure word after the one visited (or focused) last; after the last one, start again
+    var n = spans.length, from = walkAt, i, j;
+    for (i = 0; i < n; i++) if (spans[i] === document.activeElement) from = i;
+    for (j = 1; j <= n; j++) {
+      i = (from + j + n) % n;
+      if (/\bu\b/.test(spans[i].className)) break;
+    }
+    if (j > n) return;
+    closeMenu();
+    var s = spans[i], r = s.getBoundingClientRect(), bar = $('walk').parentNode.parentNode;
+    var floor = getComputedStyle(bar).position === 'sticky' ? Math.min(window.innerHeight, bar.getBoundingClientRect().top) : window.innerHeight;
+    walkAt = i;
+    s.focus({ preventScroll: true });
+    s.classList.add('hit');
+    if (r.top < 0 || r.bottom > floor) s.scrollIntoView({ block: 'center', behavior: window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
+  }
+  $('walk').addEventListener('click', walk);
+  out.addEventListener('focusout', function (e) { if (e.target.classList) e.target.classList.remove('hit'); });
   function closeMenu() { menuFor = null; menu.hidden = true; menu.textContent = ''; }
   function openMenu(span, i) {     // the current spelling lies exactly on the word, the others are stacked above it (below, when there is no room above)
     var w = last.words[i], ch = choices(w), p = picks[w.start + ':' + w.original] || 0;
