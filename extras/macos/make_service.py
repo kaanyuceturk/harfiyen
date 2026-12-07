@@ -6,7 +6,9 @@
 The first entry gets the selection from the app and keeps the formatting (fonts, bold, lists, pictures); it shows up
 where the app offers its selection to Services. The second is in the Services menu of every app: it copies and pastes
 by keyboard, for apps that offer nothing (WhatsApp, Messages ...), and needs to be switched on once in
-System Settings > Privacy & Security > Accessibility (again after every new build: the permission belongs to the build).
+System Settings > Privacy & Security > Accessibility (macOS 27: under Device Control and Data Access; again after every
+new build: the permission belongs to the build). `open "x-apple.systempreferences:com.apple.settings.PrivacySecurity.extension?Privacy_Accessibility"`
+opens that page directly.
 
 To use it, build into ~/Library/Services, then give the entries a key in
 System Settings > Keyboard > Keyboard Shortcuts > Services (Text / General).
