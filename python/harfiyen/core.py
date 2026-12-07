@@ -1,0 +1,442 @@
+"""harfiyen core: restore Turkish diacritics in text typed on an English keyboard.
+
+The JavaScript port (js/harfiyen.js) follows this file step by step; change both together and
+run tests/agreement to prove they still give identical output.
+"""
+import base64
+import json
+import os
+import re
+
+LETTERS = 'A-Za-zçğıöşüÇĞİÖŞÜâîûÂÎÛ'
+WORD = re.compile('[' + LETTERS + ']+')
+TR_CHARS = frozenset('çğıöşüÇĞİÖŞÜâîûÂÎÛ')
+UPPER = frozenset('ABCDEFGHIJKLMNOPQRSTUVWXYZÇĞİÖŞÜÂÎÛ')
+AMBIGUOUS = frozenset('cgiosu')
+INITIALS = frozenset('CIOSU')        # capitals that may stand for Ç İ Ö Ş Ü when used as an initial (no name starts with Ğ)
+VOWELS = 'aeıioöuü'
+APOS = ("'", '’', '‘', 'ʼ')
+SPACES = ' \t\r\n\u00a0'
+CLOSERS = '"\'”’)]»'
+FOREIGN_LETTERS = frozenset('qwx')
+# frequent English words that are not Turkish words: a sentence where they are a quarter of the words is left alone
+ENGLISH = frozenset('the and of to for with this that are was you have from by or we they his will would what which there '
+                    'their but all were been your if my she its our who how when where why than then them these those '
+                    'about into over after before because could should does did being more most some any'.split())
+
+_ASCII_UP = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ'
+_ASCII_LO = 'abcdefghijklmnopqrstuvwxyz'
+# what a letter looks like when typed on an English keyboard, lower-cased
+FOLD = dict(zip(_ASCII_UP, _ASCII_LO))
+FOLD.update({'ç': 'c', 'ğ': 'g', 'ı': 'i', 'ö': 'o', 'ş': 's', 'ü': 'u', 'Ç': 'c', 'Ğ': 'g', 'İ': 'i', 'Ö': 'o',
+             'Ş': 's', 'Ü': 'u', 'â': 'a', 'î': 'i', 'û': 'u', 'Â': 'a', 'Î': 'i', 'Û': 'u'})
+LOWER = dict(zip(_ASCII_UP, _ASCII_LO))
+LOWER.update({'I': 'ı', 'İ': 'i', 'Ç': 'ç', 'Ğ': 'ğ', 'Ö': 'ö', 'Ş': 'ş', 'Ü': 'ü', 'Â': 'â', 'Î': 'î', 'Û': 'û'})
+UPCHAR = dict(zip(_ASCII_LO, _ASCII_UP))
+UPCHAR.update({'i': 'İ', 'ı': 'I', 'ç': 'Ç', 'ğ': 'Ğ', 'ö': 'Ö', 'ş': 'Ş', 'ü': 'Ü', 'â': 'Â', 'î': 'Î', 'û': 'Û'})
+# left context of the pattern table: letters carrying a diacritic are written as upper-case ASCII
+_PAT_LEFT = {'ç': 'C', 'ğ': 'G', 'ı': 'I', 'ö': 'O', 'ş': 'S', 'ü': 'U'}
+_TOGGLE = {'c': 'ç', 'g': 'ğ', 'i': 'ı', 'o': 'ö', 's': 'ş', 'u': 'ü'}
+
+_DOMAIN = re.compile(r'^[A-Za-z0-9_.-]+\.(com|net|org|edu|gov|io|tr|co|info|biz|me|app|dev|ai|de|uk|ru|fr|eu|tv)(\.[A-Za-z]{2})?([/:?#].*)?$', re.I)
+_DOTTED = re.compile(r'^[^\W\d_]{1,2}(\.[^\W\d_]{1,2})+\.?[,;:!?)]*$')
+_CHUNK = re.compile(r'\S+')
+
+DATA_FILE = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'harfiyen-data.json')
+
+
+_FOLD_T = str.maketrans(FOLD)
+_LOWER_T = str.maketrans(LOWER)
+
+
+def key_of(word):
+    return word.translate(_FOLD_T)
+
+
+def tr_lower(word):
+    return word.translate(_LOWER_T)
+
+
+def recase(src, form):
+    """Give the lower-case form the capitalisation pattern of src (same length)."""
+    return ''.join(UPCHAR.get(o, o) if s in UPPER else o for s, o in zip(src, form))
+
+
+def last_vowel(form):
+    for ch in reversed(form):
+        if ch in VOWELS:
+            return ch
+    return '-'
+
+
+def digit_class(num):
+    """How a number ends when spoken: its last digit, or how many zeros it ends with."""
+    z = len(num) - len(num.rstrip('0'))
+    if z == 0:
+        return num[-1]
+    if z == 1:
+        return (num[-2] if len(num) > 1 else '') + '0'
+    return 'z' + str(min(z, 9))
+
+
+def glued_stem(text, toks, i):
+    """Token i written right after an apostrophe: ('word', None) if it hangs on the previous token,
+    ('num', digit_class) if it hangs on a number, else None."""
+    s = toks[i][0]
+    if s < 2 or text[s - 1] not in APOS:
+        return None
+    if i > 0 and toks[i - 1][1] == s - 1:
+        return ('word', None)
+    j = s - 1
+    while j > 0 and '0' <= text[j - 1] <= '9':
+        j -= 1
+    if j < s - 1:
+        return ('num', digit_class(text[j:s - 1]))
+    return None
+
+
+def is_break(text, a, b):
+    """Does a sentence end in text[a:b], the gap between two words? Yes at ! ? or a line end, and at a full stop
+    that is followed by a space (closing quotes may stand in between) and does not follow a digit ("19. yuzyil")."""
+    for j in range(a, b):
+        c = text[j]
+        if c == '!' or c == '?' or c == '\n':
+            return True
+        if c == '.' and not '0' <= text[j - 1] <= '9':
+            k = j + 1
+            while k < b and text[k] in CLOSERS:
+                k += 1
+            if k < b and text[k] in SPACES:
+                return True
+    return False
+
+
+def sentences(text, toks):
+    """Token ranges (first, end) of the sentences of a text."""
+    out = []
+    start = 0
+    for i in range(1, len(toks) + 1):
+        if i == len(toks) or is_break(text, toks[i - 1][1], toks[i][0]):
+            out.append((start, i))
+            start = i
+    return out
+
+
+def features(text, toks, keys, i, prev_form, lo, hi):
+    """Context features of token i inside its sentence toks[lo:hi]; prev_form is the restored lower-case form of
+    token i-1 (None at the start of the sentence). Nothing outside the sentence is looked at: the models are
+    trained on single sentences."""
+    s, e, w = toks[i]
+    l1 = keys[i - 1] if i > lo else '^'
+    r1 = keys[i + 1] if i + 1 < hi else '$'
+    f = ['l:' + l1, 'r:' + r1, 'L:' + (keys[i - 2] if i - 2 >= lo else '^'), 'R:' + (keys[i + 2] if i + 2 < hi else '$'),
+         'ls:' + l1[-3:], 'rs:' + r1[-3:]]
+    # how the neighbours begin: Turkish words carry their meaning at the front ("ise git-", "su ic-")
+    if len(l1) > 4:
+        f.append('lp:' + l1[:4])
+    if len(r1) > 4:
+        f.append('rp:' + r1[:4])
+    stem = glued_stem(text, toks, i)
+    if stem is not None:
+        if stem[0] == 'word':
+            pw = toks[i - 1][2]
+            if len(pw) > 1 and all(c in UPPER for c in pw):
+                f.append('ac:' + FOLD.get(pw[-1], pw[-1]).upper())
+                f.append('acv:' + (last_vowel(prev_form) if prev_form else '-'))
+            else:
+                f.append('a:' + (last_vowel(prev_form) if prev_form else '-'))
+        else:
+            f.append('d:' + stem[1])
+    elif prev_form is not None:
+        f.append('v:' + last_vowel(prev_form))
+    if w[0] in UPPER:
+        f.append('C:1')                 # typed with a capital
+        if i > lo and stem is None:
+            f.append('c:1')             # ... and not at the start: a name
+    nxt = text[e:e + 1]
+    if nxt and not nxt.isspace() and not nxt.isalpha():
+        f.append('p:' + nxt)
+    return f
+
+
+def _fnv(data, h):
+    for b in data:
+        h = ((h ^ b) * 0x01000193) & 0xFFFFFFFF
+    return h
+
+
+def feat_hash(s):
+    """32-bit hash of a feature string, computed over UTF-16 units so that JavaScript gets the same number."""
+    h = 0x811C9DC5
+    for ch in s:
+        c = ord(ch)
+        if c > 0xFFFF:
+            c = 0xD800 + ((c - 0x10000) >> 10)
+        h = ((h ^ c) * 0x01000193) & 0xFFFFFFFF
+    return h ^ (h >> 16)
+
+
+def unpack_words(packed):
+    """Sorted word list stored front-coded: each entry = one character saying how many leading letters it
+    shares with the previous word (code - 48), then the rest of the word."""
+    out = []
+    prev = ''
+    for e in packed.split('\n'):
+        if e:
+            prev = prev[:ord(e[0]) - 48] + e[1:]
+            out.append(prev)
+    return out
+
+
+class Bloom:
+    """Set of known words in a few hundred kB (answers "maybe known" / "certainly not known")."""
+    def __init__(self, m, k, bits):
+        self.m, self.k, self.bits = m, k, bits
+
+    @staticmethod
+    def positions(key, m, k):
+        data = key.encode('utf-8')
+        h1 = _fnv(data, 0x811C9DC5)
+        h2 = _fnv(data, 0x01234567) | 1
+        return [(h1 + i * h2) % m for i in range(k)]
+
+    def __contains__(self, key):
+        bits = self.bits
+        for p in self.positions(key, self.m, self.k):
+            if not bits[p >> 3] & (1 << (p & 7)):
+                return False
+        return True
+
+
+class Patterns:
+    """Deniz Yüret's pattern table (decision list over a 10-character window), applied to one word."""
+    def __init__(self, table):
+        self.table = table
+
+    def word(self, key):
+        """key: lower-case ASCII word -> lower-case Turkish form, as if the word stood between spaces."""
+        out = list(key)
+        n = len(key)
+        for i in range(n):
+            tbl = self.table.get(key[i])
+            if tbl is None:
+                continue
+            left = ''.join(_PAT_LEFT.get(c, c) for c in out[max(0, i - 10):i]).rjust(10)
+            rest = key[i + 1:i + 11]
+            s = left + 'X' + rest + (' ' if len(rest) < 10 else '')
+            rank = 2 * len(tbl)
+            ls = len(s)
+            for start in range(11):
+                for end in range(11, ls + 1):
+                    r = tbl.get(s[start:end])
+                    if r and abs(r) < abs(rank):
+                        rank = r
+            if rank > 0:
+                out[i] = _TOGGLE[key[i]]
+        return ''.join(out)
+
+
+class Harfiyen:
+    def __init__(self, data=None):
+        if data is None:
+            with open(DATA_FILE, encoding='utf-8') as f:
+                data = json.load(f)
+        self.version = data['version']
+        self.patterns = Patterns(data['patterns'])
+        self.exceptions = {key_of(f): f for f in unpack_words(data['exceptions'])}
+        # context choosers: forms + bias per key, weights packed in one byte string and decoded on first use
+        self.blob = base64.b64decode(data['ctx_w'])
+        self.ctx = {}
+        meta = data['ctx_meta']
+        p = off = 0
+        for entry in data['ctx_forms'].split('\n'):
+            forms = entry.split(' ')
+            n = len(forms)
+            self.ctx[key_of(forms[0])] = [forms, meta[p:p + n], meta[p + n], off, meta[p + n + 1], None]
+            off += meta[p + n + 1]
+            p += n + 2
+        b = data['bloom']
+        self.known = Bloom(b['m'], b['k'], base64.b64decode(b['bits']))
+        self.unsure_margin = data['unsure_margin']
+        self.user = {}
+        self._cache = {}
+
+    # ---- personal dictionary
+    def add_words(self, words):
+        """Words that must always come out this way (names, jargon), e.g. ["Işık", "asma", "su"]."""
+        for w in words:
+            w = w.strip()
+            if w:
+                self.user[key_of(w)] = tr_lower(w)
+
+    # ---- pieces
+    @staticmethod
+    def _segments(toks, keys, sents):
+        """Per token, what kind of sentence it stands in: 0 = typed without Turkish letters (restore it),
+        1 = evidently typed with Turkish letters already (only repair spellings that cannot be right),
+        2 = not Turkish (leave it)."""
+        flags = [0] * len(toks)
+        for start, end in sents:
+            n = end - start
+            t = sum(1 for j in range(start, end) if any(c in TR_CHARS for c in toks[j][2]))
+            f = sum(1 for j in range(start, end) if keys[j] in ENGLISH)
+            kind = 2 if (f >= 3 and f * 4 >= n) else 1 if (t >= 1 and t * 6 >= n) else 0
+            if kind:
+                for j in range(start, end):
+                    flags[j] = kind
+        return flags
+
+    @staticmethod
+    def _skip_spans(text):
+        """Web addresses, e-mail addresses and dotted abbreviations are left alone."""
+        out = []
+        for m in _CHUNK.finditer(text):
+            c = m.group()
+            low = c.lower()
+            if '@' in c or '://' in c or low.startswith('www.') or _DOMAIN.match(c) or _DOTTED.match(c):
+                out.append((m.start(), m.end()))
+        return out
+
+    def _weights(self, e):
+        """Decode one key's weights: (hash delta as varint, then one signed byte per form; a single byte when
+        there are two forms, the second being its negative)."""
+        n = len(e[0])
+        blob = self.blob
+        pos, end = e[3], e[3] + e[4]
+        w = {}
+        h = 0
+        while pos < end:
+            d = shift = 0
+            while True:
+                b = blob[pos]
+                pos += 1
+                d |= (b & 127) << shift
+                shift += 7
+                if b < 128:
+                    break
+            h += d
+            if n == 2:
+                v = blob[pos]
+                pos += 1
+                if v > 127:
+                    v -= 256
+                w[h] = (v, -v)
+            else:
+                vec = []
+                for j in range(n):
+                    v = blob[pos + j]
+                    vec.append(v - 256 if v > 127 else v)
+                pos += n
+                w[h] = vec
+        e[5] = w
+        return w
+
+    def _choose(self, key, feats):
+        e = self.ctx[key]
+        forms, bias = e[0], e[1]
+        w = e[5] if e[5] is not None else self._weights(e)
+        mask = (1 << e[2]) - 1
+        n = len(forms)
+        sc = list(bias)
+        for ft in feats:
+            v = w.get(feat_hash(ft) & mask)
+            if v is not None:
+                for j in range(n):
+                    sc[j] += v[j]
+        best = 0
+        for j in range(1, n):
+            if sc[j] > sc[best]:
+                best = j
+        second = -1
+        for j in range(n):
+            if j != best and (second < 0 or sc[j] > sc[second]):
+                second = j
+        return best, sc[best] - sc[second]
+
+    def _pattern(self, key):
+        r = self._cache.get(key)
+        if r is None:
+            if len(self._cache) > 50000:
+                self._cache.clear()
+            r = self._cache[key] = self.patterns.word(key)
+        return r
+
+    # ---- main
+    def analyze(self, text, force=False):
+        """Returns (restored_text, words). words: one dict per changed or unsure word:
+        start, end, original, restored, unsure (bool), alternatives (other spellings, lower-case)."""
+        toks = [(m.start(), m.end(), m.group()) for m in WORD.finditer(text)]
+        keys = [key_of(w) for _, _, w in toks]
+        sents = sentences(text, toks)
+        seg = [0] * len(toks) if force else self._segments(toks, keys, sents)
+        lo_of = [0] * len(toks)
+        hi_of = [0] * len(toks)
+        for a, b in sents:
+            for j in range(a, b):
+                lo_of[j] = a
+                hi_of[j] = b
+        skips = self._skip_spans(text)
+        si = 0
+        out = list(text)
+        words = []
+        prev_form = None
+        ntext = len(text)
+        for i, (s, e, w) in enumerate(toks):
+            key = keys[i]
+            form = None
+            unsure = False
+            alts = []
+            while si < len(skips) and skips[si][1] <= s:
+                si += 1
+            skipped = si < len(skips) and skips[si][0] <= s
+            foreign = (s > 0 and text[s - 1].isalpha()) or (e < ntext and text[e].isalpha())
+            if (skipped or foreign or seg[i] == 2 or any(c in TR_CHARS for c in w) or not any(c in AMBIGUOUS for c in key)
+                    or any(c in FOREIGN_LETTERS for c in key)):
+                pass
+            elif key in self.user:
+                form = self.user[key]
+            elif seg[i] == 1:
+                # sentence already has Turkish letters: touch a word only if its plain spelling is not a word at all
+                # (names are left alone: a capitalised word that looks wrong is usually foreign)
+                if len(w) > 1 and w[0] not in UPPER and key not in self.ctx:
+                    if key in self.exceptions:
+                        form = self.exceptions[key]
+                    elif key in self.known:
+                        form = self._pattern(key)
+            elif len(w) == 1 and glued_stem(text, toks, i) is None:
+                # a single letter stays as typed; a capital initial ("S." may stand for "Ş.") is marked for a look
+                if w in INITIALS and e < ntext and text[e] == '.':
+                    form = tr_lower(w)
+                    unsure = True
+                    alts = [_TOGGLE[key] if form == key else key]
+            elif key in self.ctx:
+                forms = self.ctx[key][0]
+                lo = lo_of[i]
+                best, margin = self._choose(key, features(text, toks, keys, i, prev_form if i > lo else None, lo, hi_of[i]))
+                form = forms[best]
+                unsure = margin < self.unsure_margin
+                alts = [f for j, f in enumerate(forms) if j != best]
+            elif key in self.exceptions:
+                form = self.exceptions[key]
+            else:
+                known = key in self.known
+                if not known and len(w) > 1 and all(c in UPPER for c in w):
+                    pass                      # unknown word in capitals: an abbreviation or a code, leave it
+                else:
+                    form = self._pattern(key)
+                    if not known:
+                        unsure = True
+                        if form != key:
+                            alts = [key]
+            if form is not None and len(form) == e - s:
+                new = recase(w, form)
+                if new != w or unsure:
+                    words.append({'start': s, 'end': e, 'original': w, 'restored': new, 'unsure': unsure, 'alternatives': alts})
+                out[s:e] = new
+                prev_form = form
+            else:
+                prev_form = tr_lower(w)
+        return ''.join(out), words
+
+    def restore(self, text, force=False):
+        return self.analyze(text, force)[0]

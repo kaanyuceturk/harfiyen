@@ -1,0 +1,142 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>harfiyen — Türkçe karakter düzeltici</title>
+<style>
+  :root { --bg:#f6f5f1; --card:#fff; --ink:#1d1d1f; --mute:#6b6b70; --line:#dcdad3; --accent:#0b6e4f; --chg:#e3f3ea; --uns:#b26a00; --unsbg:#fff3d6; }
+  @media (prefers-color-scheme: dark) { :root { --bg:#161617; --card:#222224; --ink:#f1f1f3; --mute:#9a9aa1; --line:#3a3a3e; --accent:#5fd0a5; --chg:#1d3a30; --uns:#ffc46b; --unsbg:#40321a; } }
+  * { box-sizing: border-box; }
+  html { font: 17px/1.5 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+  body { margin: 0; background: var(--bg); color: var(--ink); padding: 20px max(16px, env(safe-area-inset-left)) 40px; }
+  main { max-width: 1100px; margin: 0 auto; }
+  h1 { font-size: 1.7rem; margin: 0; letter-spacing: -.02em; }
+  h1 span { color: var(--accent); }
+  .sub { color: var(--mute); margin: 2px 0 18px; }
+  .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+  @media (max-width: 760px) { .grid { grid-template-columns: 1fr; } }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 12px 14px; display: flex; flex-direction: column; min-height: 260px; }
+  .card h2 { font-size: .8rem; text-transform: uppercase; letter-spacing: .06em; color: var(--mute); margin: 0 0 8px; font-weight: 600; }
+  textarea { font: inherit; color: inherit; background: transparent; border: 0; outline: 0; resize: vertical; width: 100%; flex: 1; min-height: 200px; }
+  #out { white-space: pre-wrap; word-wrap: break-word; flex: 1; min-height: 200px; }
+  #out .c { background: var(--chg); border-radius: 3px; }
+  #out .u { background: var(--unsbg); border-bottom: 2px dotted var(--uns); border-radius: 3px; cursor: pointer; }
+  #out .c[data-i] { cursor: pointer; }
+  .bar { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin: 14px 0 6px; }
+  button { font: inherit; border: 1px solid var(--line); background: var(--card); color: var(--ink); border-radius: 9px; padding: 7px 16px; cursor: pointer; }
+  button.primary { background: var(--accent); border-color: var(--accent); color: #fff; font-weight: 600; }
+  @media (prefers-color-scheme: dark) { button.primary { color: #10231c; } }
+  label.chk { display: inline-flex; gap: 6px; align-items: center; color: var(--mute); font-size: .92rem; }
+  #stat { color: var(--mute); font-size: .92rem; margin-left: auto; }
+  details { margin-top: 18px; background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 10px 14px; }
+  summary { cursor: pointer; font-weight: 600; }
+  details p { color: var(--mute); font-size: .92rem; margin: 8px 0; }
+  details textarea { border: 1px solid var(--line); border-radius: 8px; padding: 8px; min-height: 110px; flex: none; }
+  footer { color: var(--mute); font-size: .85rem; margin-top: 22px; }
+  .legend span { padding: 0 4px; border-radius: 3px; }
+  #err { color: #c0392b; white-space: pre-wrap; }
+</style>
+</head>
+<body>
+<main>
+  <h1>harfi<span>yen</span></h1>
+  <p class="sub">Türkçe karakter düzeltici · Turkish diacritics restoration tool</p>
+  <div class="grid">
+    <div class="card"><h2>Yazdığınız</h2>
+      <textarea id="in" autofocus spellcheck="false" placeholder="Turkce karakter kullanmadan yazin ya da yapistirin: cok guzel bir gun gecirdik..."></textarea></div>
+    <div class="card"><h2>Düzeltilmiş</h2><div id="out" aria-live="polite"></div></div>
+  </div>
+  <div class="bar">
+    <button class="primary" id="copy">Kopyala</button>
+    <button id="clear">Temizle</button>
+    <label class="chk"><input type="checkbox" id="force"> Türkçe harfli cümleleri de düzelt</label>
+    <span id="stat"></span>
+  </div>
+  <p class="sub legend"><span style="background:var(--chg)">yeşil</span> değiştirilen kelime ·
+     <span style="background:var(--unsbg);border-bottom:2px dotted var(--uns)">sarı</span> emin olunamayan kelime — dokununca diğer seçeneğe geçer.</p>
+  <details id="dict">
+    <summary>Kişisel sözlük</summary>
+    <p>Her satıra bir kelime yazın (özel isimler, sizin için hep aynı yazılması gereken kelimeler). Örnek: <b>Işık</b>, <b>Çağrı</b>, <b>su</b>. Bu kelimeler hep yazdığınız gibi çıkar. Liste yalnızca bu tarayıcıda saklanır.</p>
+    <textarea id="words" spellcheck="false"></textarea>
+  </details>
+  <div id="err"></div>
+  <footer>Yazdıklarınız bu sayfadan dışarı gönderilmez; her şey tarayıcınızda çalışır. Yöntem yüzde yüz doğru değildir: sarı kelimelere göz atın. <span id="ver"></span></footer>
+</main>
+<script src="../js/harfiyen-data.js"></script>
+<script src="../js/harfiyen.js"></script>
+<script>
+(function () {
+  'use strict';
+  var $ = function (id) { return document.getElementById(id); };
+  var inp = $('in'), out = $('out'), stat = $('stat'), words = $('words'), force = $('force');
+  var engine, last = { text: '', words: [] }, picks = {};   // picks: "start:original" -> index into choices
+  try { engine = new harfiyen.Harfiyen(); $('ver').textContent = 'harfiyen ' + engine.version; }
+  catch (e) { $('err').textContent = 'Yüklenemedi: ' + e.message; return; }
+  function store(k, v) { try { if (v === undefined) return localStorage.getItem(k); localStorage.setItem(k, v); } catch (e) { return null; } }
+  words.value = store('harfiyen.words') || '';
+  function choices(w) {            // spellings a word can be switched between
+    var list = [w.restored];
+    w.alternatives.forEach(function (a) { var r = harfiyen.recase(w.original, a); if (list.indexOf(r) < 0) list.push(r); });
+    if (list.indexOf(w.original) < 0) list.push(w.original);
+    return list;
+  }
+  function current() {             // output text with the user's picks applied
+    var t = last.text, res = '', pos = 0;
+    last.words.forEach(function (w) {
+      var p = picks[w.start + ':' + w.original];
+      res += t.slice(pos, w.start) + (p ? choices(w)[p] : w.restored); pos = w.end;
+    });
+    return res + t.slice(pos);
+  }
+  function render() {
+    out.textContent = '';
+    var t = last.text, pos = 0, changed = 0, unsure = 0;
+    last.words.forEach(function (w, i) {
+      out.appendChild(document.createTextNode(t.slice(pos, w.start)));
+      var ch = choices(w), p = picks[w.start + ':' + w.original] || 0;
+      var s = document.createElement('span');
+      s.textContent = ch[p];
+      s.className = (w.unsure && !p) ? 'u' : 'c';
+      if (ch.length > 1) { s.setAttribute('data-i', i); s.title = 'Diğer seçenek: ' + ch[(p + 1) % ch.length]; }
+      if (w.unsure && !p) unsure++;
+      if (ch[p] !== w.original) changed++;
+      out.appendChild(s); pos = w.end;
+    });
+    out.appendChild(document.createTextNode(t.slice(pos)));
+    stat.textContent = t ? changed + ' kelime düzeltildi' + (unsure ? ' · ' + unsure + ' kelimeden emin değilim' : '') : '';
+  }
+  function run() {
+    engine.user.clear();
+    engine.addWords(words.value.split(/\n/));
+    last = engine.analyze(inp.value, force.checked);
+    var keep = {};
+    last.words.forEach(function (w) { var k = w.start + ':' + w.original; if (picks[k]) keep[k] = picks[k]; });
+    picks = keep;
+    render();
+  }
+  var timer = null;
+  function later() { clearTimeout(timer); timer = setTimeout(run, 120); }
+  inp.addEventListener('input', later);
+  force.addEventListener('change', run);
+  words.addEventListener('input', function () { store('harfiyen.words', words.value); later(); });
+  out.addEventListener('click', function (e) {
+    var i = e.target.getAttribute && e.target.getAttribute('data-i');
+    if (i === null || i === undefined) return;
+    var w = last.words[+i], k = w.start + ':' + w.original;
+    picks[k] = ((picks[k] || 0) + 1) % choices(w).length;
+    render();
+  });
+  $('copy').addEventListener('click', function () {
+    var t = current(), b = $('copy');
+    function done() { b.textContent = 'Kopyalandı'; setTimeout(function () { b.textContent = 'Kopyala'; }, 1200); }
+    if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(t).then(done, fallback); else fallback();
+    function fallback() { var ta = document.createElement('textarea'); ta.value = t; document.body.appendChild(ta); ta.select(); try { document.execCommand('copy'); done(); } catch (e) {} document.body.removeChild(ta); }
+  });
+  $('clear').addEventListener('click', function () { inp.value = ''; picks = {}; run(); inp.focus(); });
+  window.__harfiyenTest = { run: run, current: current };
+  run();
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,337 @@
+{
+ "yuret_errors ud_test": {
+  "A_output_is_nonword_gold_known (dictionary fixes)": [
+   54,
+   [
+    "korvetle->körvetle",
+    "anüse->anuşe",
+    "adjani->adjanı",
+    "uhuru->ühürü",
+    "avıdır->avidir",
+    "odunluğun->ödünlüğün",
+    "pasquali->pasqualı",
+    "asayım->asayim",
+    "boruçiçeği->boruciceği",
+    "çançiçeği->cançıceği",
+    "altılısı->altılışı",
+    "kırmızıbiber->kırmızibiber",
+    "narkoz->narköz",
+    "şoset->soset"
+   ]
+  ],
+  "B_both_known_gold_20x_more_frequent (frequency fixes)": [
+   27,
+   [
+    "açar->acar",
+    "ıı->ıi",
+    "yaşındaki->yasındaki",
+    "internet->ınternet",
+    "taşşakları->tassakları",
+    "insanlar->ınsanlar",
+    "internet->ınternet",
+    "nişasta->nisasta",
+    "pirinç->pirinc",
+    "pırasa->pirasa",
+    "kökenli->kokenli",
+    "kasesine->kaşesine",
+    "pırasa->pirasa",
+    "koşma->kosma"
+   ]
+  ],
+  "C_truly_ambiguous (needs context)": [
+   118,
+   [
+    "firkateyni->fırkateyni",
+    "duş->düş",
+    "su->şu",
+    "su->şu",
+    "ısabelle->isabelle",
+    "dır->dir",
+    "i->ı",
+    "ün->un",
+    "mantıki->mantıkı",
+    "kurusun->kuruşun",
+    "insanı->insani",
+    "in->ın",
+    "kaşlarınızı->kaslarınızı",
+    "süt->şut"
+   ]
+  ],
+  "D_gold_unknown_output_known": [
+   6,
+   [
+    "paldür->paldur",
+    "kitabü->kitabu",
+    "plutokrasi->plütokrasi",
+    "gününun->gününün",
+    "şalınmış->salınmış",
+    "yuzelli->yüzelli"
+   ]
+  ],
+  "E_both_unknown (names, rare)": [
+   61,
+   [
+    "dayandınlmıştı->dayandınlmişti",
+    "cank->çank",
+    "alpogan->alpoğan",
+    "laricani->larıcanı",
+    "alibrandi->alıbrandı",
+    "kurtöz->kurtoz",
+    "önasya->onasya",
+    "banştan->banstan",
+    "konservatör->konservator",
+    "geçmişyaşamdaki->geçmişyasamdaki",
+    "tipisinde->tıpisinde",
+    "şaklatmaz->saklatmaz",
+    "sapısiliğin->sapışılığın",
+    "üçnumaralı->ucnumaralı"
+   ]
+  ]
+ },
+ "yuret_errors tatoeba_20k": {
+  "A_output_is_nonword_gold_known (dictionary fixes)": [
+   171,
+   [
+    "boşsan->bossan",
+    "özgürsünüz->özgürsunuz",
+    "memnunmusun->memnunmuşun",
+    "sönse->sonse",
+    "sinirinden->sınırinden",
+    "kiramıza->kıramıza",
+    "çıkmazımı->çıkmazimi",
+    "dökümhanede->dokumhanede",
+    "öperken->operken",
+    "pısırık->pişirik",
+    "ödünç->odunç",
+    "istiridye->iştiridye",
+    "ışıkları->ışiklari",
+    "çıkardın->çıkardin"
+   ]
+  ],
+  "B_both_known_gold_20x_more_frequent (frequency fixes)": [
+   151,
+   [
+    "oduncu->ödüncü",
+    "onu->önü",
+    "arktik->arktık",
+    "yazılışı->yazılısı",
+    "küvetten->kuvetten",
+    "muz->müz",
+    "dürüst->durust",
+    "onu->önü",
+    "çöpü->copu",
+    "götlek->gotlek",
+    "şarabı->şarabi",
+    "sıska->şişka",
+    "belleğe->bellege",
+    "mızıka->mizika"
+   ]
+  ],
+  "C_truly_ambiguous (needs context)": [
+   548,
+   [
+    "beşte->beste",
+    "diploması->diplomasi",
+    "işe->ise",
+    "öldü->oldu",
+    "beşte->beste",
+    "söyle->şöyle",
+    "söyle->şöyle",
+    "işe->ise",
+    "acıktınız->açıktınız",
+    "selamı->selami",
+    "öldü->oldu",
+    "sinirimi->sınırımı",
+    "söyle->şöyle",
+    "ön->on"
+   ]
+  ],
+  "D_gold_unknown_output_known": [
+   18,
+   [
+    "anlaşilmaktadır->anlaşılmaktadır",
+    "yuruduler->yürüdüler",
+    "schwül->schwul",
+    "ısıtmıyorum->işitmiyorum",
+    "ışid->işid",
+    "kahverengiydı->kahverengiydi",
+    "ıtalia->italia",
+    "düşünüldu->düşünüldü",
+    "secenekler->seçenekler",
+    "kutuphaneciye->kütüphaneciye",
+    "ensturmanları->enstürmanları",
+    "çerkeş->çerkes",
+    "sandvicimin->sandviçimin",
+    "rotarı->rötarı"
+   ]
+  ],
+  "E_both_unknown (names, rare)": [
+   48,
+   [
+    "kardiyoloğuz->kardıyoloğuz",
+    "stenografdır->stenografdir",
+    "acıgöl->açıgöl",
+    "ukelelesini->ükelelesini",
+    "flashcards->flashçards",
+    "pfirsichb->pfırsıchb",
+    "tsezcenin->tsezçenin",
+    "cezyas->cezyaş",
+    "ziri->zırı",
+    "pilsenerdir->pilşenerdir",
+    "fetöcü->fetocu",
+    "sürügarip->surugarip",
+    "ıshiguro->ishıgüro",
+    "ziri->zırı"
+   ]
+  ]
+ },
+ "v1(min=5,ratio=20) ud_dev": {
+  "word_acc": 98.97,
+  "diacritic_word_acc": 98.74,
+  "plain_word_broken": 0.82,
+  "sentence_acc": 91.73,
+  "damage_on_correct_text": 0.44,
+  "words_per_sec": 42780
+ },
+ "v1(min=5,ratio=20) ud_test": {
+  "word_acc": 98.85,
+  "diacritic_word_acc": 98.57,
+  "plain_word_broken": 0.9,
+  "sentence_acc": 91.15,
+  "damage_on_correct_text": 0.49,
+  "words_per_sec": 43143
+ },
+ "v1(min=5,ratio=20) tatoeba_20k": {
+  "word_acc": 99.35,
+  "diacritic_word_acc": 98.92,
+  "plain_word_broken": 0.37,
+  "sentence_acc": 96.8,
+  "damage_on_correct_text": 0.23,
+  "words_per_sec": 46209
+ },
+ "v1(min=20,ratio=20) ud_dev": {
+  "word_acc": 98.87,
+  "diacritic_word_acc": 98.6,
+  "plain_word_broken": 0.89,
+  "sentence_acc": 91.01,
+  "damage_on_correct_text": 0.48,
+  "words_per_sec": 44476
+ },
+ "v1(min=20,ratio=20) ud_test": {
+  "word_acc": 98.78,
+  "diacritic_word_acc": 98.46,
+  "plain_word_broken": 0.95,
+  "sentence_acc": 90.67,
+  "damage_on_correct_text": 0.51,
+  "words_per_sec": 45711
+ },
+ "v1(min=20,ratio=20) tatoeba_20k": {
+  "word_acc": 99.32,
+  "diacritic_word_acc": 98.88,
+  "plain_word_broken": 0.39,
+  "sentence_acc": 96.67,
+  "damage_on_correct_text": 0.24,
+  "words_per_sec": 47994
+ },
+ "v1(min=5,ratio=50) ud_dev": {
+  "word_acc": 98.97,
+  "diacritic_word_acc": 98.75,
+  "plain_word_broken": 0.83,
+  "sentence_acc": 91.68,
+  "damage_on_correct_text": 0.45,
+  "words_per_sec": 44499
+ },
+ "v1(min=5,ratio=50) ud_test": {
+  "word_acc": 98.83,
+  "diacritic_word_acc": 98.55,
+  "plain_word_broken": 0.94,
+  "sentence_acc": 91.01,
+  "damage_on_correct_text": 0.51,
+  "words_per_sec": 44795
+ },
+ "v1(min=5,ratio=50) tatoeba_20k": {
+  "word_acc": 99.32,
+  "diacritic_word_acc": 98.86,
+  "plain_word_broken": 0.38,
+  "sentence_acc": 96.67,
+  "damage_on_correct_text": 0.23,
+  "words_per_sec": 46908
+ },
+ "v1(min=20,ratio=100) ud_dev": {
+  "word_acc": 98.83,
+  "diacritic_word_acc": 98.55,
+  "plain_word_broken": 0.92,
+  "sentence_acc": 90.62,
+  "damage_on_correct_text": 0.5,
+  "words_per_sec": 44353
+ },
+ "v1(min=20,ratio=100) ud_test": {
+  "word_acc": 98.76,
+  "diacritic_word_acc": 98.44,
+  "plain_word_broken": 0.98,
+  "sentence_acc": 90.57,
+  "damage_on_correct_text": 0.53,
+  "words_per_sec": 45598
+ },
+ "v1(min=20,ratio=100) tatoeba_20k": {
+  "word_acc": 99.27,
+  "diacritic_word_acc": 98.78,
+  "plain_word_broken": 0.41,
+  "sentence_acc": 96.44,
+  "damage_on_correct_text": 0.25,
+  "words_per_sec": 47691
+ },
+ "v1(min=50,ratio=10) ud_dev": {
+  "word_acc": 98.78,
+  "diacritic_word_acc": 98.54,
+  "plain_word_broken": 1.01,
+  "sentence_acc": 90.19,
+  "damage_on_correct_text": 0.55,
+  "words_per_sec": 43650
+ },
+ "v1(min=50,ratio=10) ud_test": {
+  "word_acc": 98.7,
+  "diacritic_word_acc": 98.36,
+  "plain_word_broken": 1.01,
+  "sentence_acc": 89.95,
+  "damage_on_correct_text": 0.55,
+  "words_per_sec": 45197
+ },
+ "v1(min=50,ratio=10) tatoeba_20k": {
+  "word_acc": 99.33,
+  "diacritic_word_acc": 98.92,
+  "plain_word_broken": 0.41,
+  "sentence_acc": 96.69,
+  "damage_on_correct_text": 0.25,
+  "words_per_sec": 47916
+ },
+ "v1(min=5,ratio=5) ud_dev": {
+  "word_acc": 98.83,
+  "diacritic_word_acc": 98.63,
+  "plain_word_broken": 0.99,
+  "sentence_acc": 90.76,
+  "damage_on_correct_text": 0.53,
+  "words_per_sec": 44057
+ },
+ "v1(min=5,ratio=5) ud_test": {
+  "word_acc": 98.82,
+  "diacritic_word_acc": 98.55,
+  "plain_word_broken": 0.97,
+  "sentence_acc": 90.76,
+  "damage_on_correct_text": 0.53,
+  "words_per_sec": 45319
+ },
+ "v1(min=5,ratio=5) tatoeba_20k": {
+  "word_acc": 99.38,
+  "diacritic_word_acc": 98.97,
+  "plain_word_broken": 0.35,
+  "sentence_acc": 96.92,
+  "damage_on_correct_text": 0.22,
+  "words_per_sec": 47295
+ },
+ "yuret ud_dev": {
+  "word_acc": 98.68,
+  "sentence_acc": 89.51,
+  "damage_on_correct_text": 1.32
+ }
+}

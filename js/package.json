@@ -1,0 +1,10 @@
+{
+  "name": "harfiyen",
+  "version": "0.2.0",
+  "description": "Turkish diacritics restoration tool (deasciifier): cok guzel -> çok güzel",
+  "main": "harfiyen.js",
+  "bin": { "harfiyen": "cli.js" },
+  "files": ["harfiyen.js", "harfiyen-data.js", "cli.js"],
+  "keywords": ["turkish", "türkçe", "deasciifier", "diacritics", "diacritics restoration", "nlp"],
+  "license": "MIT"
+}

@@ -1,0 +1,158 @@
+{
+ "note": "Shared by the Python and JavaScript tests. Regenerate only on purpose; every change here is a behaviour change.",
+ "vectors": [
+  {
+   "in": "Cok guzel bir gun gecirdik, Istanbul'da hava sicakti.",
+   "out": "Çok güzel bir gün geçirdik, İstanbul'da hava sıcaktı."
+  },
+  {
+   "in": "su faturasi odendi, asma iskele kuruldu",
+   "out": "su faturası ödendi, asma iskele kuruldu"
+  },
+  {
+   "in": "Su kitabi bana ver, su icmek istiyorum.",
+   "out": "Şu kitabı bana ver, su içmek istiyorum."
+  },
+  {
+   "in": "Lavabodan gelen koku icin tesisatci cagrildi",
+   "out": "Lavabodan gelen koku için tesisatçı çağrıldı"
+  },
+  {
+   "in": "Dedem gecen yil oldu. Cok iyi oldu.",
+   "out": "Dedem geçen yıl öldü. Çok iyi oldu."
+  },
+  {
+   "in": "SGK ve KDV odemesi yapildi, IBAN TR49 gonderildi, D13 nolu daire",
+   "out": "SGK ve KDV ödemesi yapıldı, IBAN TR49 gönderildi, D13 nolu daire"
+  },
+  {
+   "in": "Asansor bakimi icin www.ornek.com.tr adresine ve ali@ornek.com adresine yazildi",
+   "out": "Asansör bakımı için www.ornek.com.tr adresine ve ali@ornek.com adresine yazıldı"
+  },
+  {
+   "in": "Isik Hanim ile gorustuk, Cagri Bey yarin gelecek",
+   "out": "Işık Hanım ile görüştük, Çağrı Bey yarın gelecek"
+  },
+  {
+   "in": "Opusmegi cagristiran catirtilar.",
+   "out": "Öpüşmeği çağrıştıran çatırtılar."
+  },
+  {
+   "in": "Çatı onarımı için usta cagrildi",
+   "out": "Çatı onarımı için usta çağrıldı"
+  },
+  {
+   "in": "Çatı onarımı için koku giderildi",
+   "out": "Çatı onarımı için koku giderildi"
+  },
+  {
+   "in": "bugun aksam 5'te toplanti var, 2024'un aidat borclari gorusulecek",
+   "out": "bugün akşam 5'te toplantı var, 2024'ün aidat borçları görüşülecek"
+  },
+  {
+   "in": "TURKIYE CUMHURIYETI",
+   "out": "TÜRKİYE CUMHURİYETİ"
+  },
+  {
+   "in": "The quick brown fox jumps over the lazy dog. This is an English sentence.",
+   "out": "The quick brown fox jumps over the lazy dog. This is an English sentence."
+  },
+  {
+   "in": "yonetim kurulu uyeleri soyle dedi: once sen soyle",
+   "out": "yönetim kurulu üyeleri şöyle dedi: önce sen söyle"
+  },
+  {
+   "in": "kapici dairesinin kirasi, otopark girisi, dogalgaz sayaci, siginak temizligi",
+   "out": "kapıcı dairesinin kirası, otopark girişi, doğalgaz sayacı, sığınak temizliği"
+  },
+  {
+   "in": "m.m.o onayli proje, V.D. numarasi",
+   "out": "m.m.o onaylı proje, V.D. numarası"
+  },
+  {
+   "in": "Asartepe mahallesi",
+   "out": "Asartepe mahallesi"
+  },
+  {
+   "in": "Bu cümle zaten doğru yazılmış, on kişi geldi.",
+   "out": "Bu cümle zaten doğru yazılmış, on kişi geldi."
+  },
+  {
+   "in": "",
+   "out": ""
+  },
+  {
+   "in": "   ",
+   "out": "   "
+  },
+  {
+   "in": "123 456",
+   "out": "123 456"
+  },
+  {
+   "in": "ABD'nin ve Ankara'nin kararlari, Turkiye'nin tutumu",
+   "out": "ABD'nin ve Ankara'nın kararları, Türkiye'nin tutumu"
+  },
+  {
+   "in": "kar yagiyor, yollar kapali",
+   "out": "kar yağıyor, yollar kapalı"
+  },
+  {
+   "in": "Geldin mi? Yaptin mi? Gordun mu? Guldun mu?",
+   "out": "Geldin mi? Yaptın mı? Gördün mü? Güldün mü?"
+  },
+  {
+   "in": "ogrenciler okula gidiyor; ogretmen sinifta bekliyor.",
+   "out": "öğrenciler okula gidiyor; öğretmen sınıfta bekliyor."
+  },
+  {
+   "in": "cafe au lait icin tesekkurler",
+   "out": "cafe au lait için teşekkürler"
+  },
+  {
+   "in": "ilk satir\nikinci satir cok uzun degil",
+   "out": "ilk satır\nikinci satır çok uzun değil"
+  },
+  {
+   "in": "Çatı onarımı için koku giderildi",
+   "force": true,
+   "out": "Çatı onarımı için koku giderildi"
+  },
+  {
+   "in": "Asik Bey koku duydu",
+   "words": [
+    "Asik",
+    "kokü"
+   ],
+   "out": "Asik Bey kokü duydu"
+  },
+  {
+   "in": "Bugun ise gitmedim. Yarin ise gec kalacagim.",
+   "out": "Bugün işe gitmedim. Yarın işe geç kalacağım."
+  },
+  {
+   "in": "Kazada 15.000 kisi oldu. Supheli Ahmet S. gozaltina alindi.",
+   "out": "Kazada 15.000 kişi öldü. Şüpheli Ahmet S. gözaltına alındı."
+  },
+  {
+   "in": "19. yuzyilda Osmanli Devleti cok sey yasadi.",
+   "out": "19. yüzyılda Osmanlı Devleti çok şey yaşadı."
+  },
+  {
+   "in": "\"Senin evin nerede?\" \"Su ilerde.\"",
+   "out": "\"Senin evin nerede?\" \"Şu ilerde.\""
+  },
+  {
+   "in": "Bakan, \"Turkiye icin calisiyoruz.\" dedi. Aciklama sonrasi soru almadi.",
+   "out": "Bakan, \"Türkiye için çalışıyoruz.\" dedi. Açıklama sonrası soru almadı."
+  },
+  {
+   "in": "I think this is the best of all the things that we have. Ama ben cok yoruldum.",
+   "out": "I think this is the best of all the things that we have. Ama ben çok yoruldum."
+  },
+  {
+   "in": "G. Saray 3. golu atti",
+   "out": "G. Saray 3. golü attı"
+  }
+ ]
+}

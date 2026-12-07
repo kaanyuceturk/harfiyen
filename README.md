@@ -1,0 +1,104 @@
+# harfiyen
+
+**Türkçe karakter düzeltici · Turkish diacritics restoration tool**
+
+İngilizce klavyeyle yazılmış Türkçe metne ç, ğ, ı, ö, ş, ü harflerini geri koyar:
+
+    Cok guzel bir gun gecirdik, Istanbul'da hava sicakti.
+    Çok güzel bir gün geçirdik, İstanbul'da hava sıcaktı.
+
+*English: harfiyen restores Turkish diacritics in text typed without them ("deasciifier"). Pure Python and pure
+JavaScript with identical output, no dependencies, 3 MB of data, runs offline and in the browser. Docs below are in Turkish.*
+
+## Ne yapar
+
+- Cümleye bakarak karar verir: `Dedem gecen yil oldu` → **öldü**, `Cok iyi oldu` → **oldu**; `Su kitabi ver` → **Şu**, `su icmek` → **su**.
+- Zaten Türkçe harflerle yazılmış cümleye dokunmaz; yalnızca kesin yanlış yazımları düzeltir (`Çatı onarımı için usta cagrildi` → *çağrıldı*).
+- Emin olmadığı kelimeleri işaretler ve diğer seçeneği verir. Tek harflik baş harfleri de işaretler (`Ahmet S.` → *Ş.* olabilir).
+- Her cümleye ayrı bakar: bir cümlenin kararı yanındaki cümleden etkilenmez.
+- Web adresi, e-posta, kısaltma (SGK, m.m.o), İngilizce cümle ve tanımadığı büyük harfli kodları olduğu gibi bırakır.
+- Kişisel sözlük: sizin için hep aynı yazılması gereken kelimeler (özel isimler).
+- Kurulum gerektirmez, internete bağlanmaz, bağımlılığı yoktur.
+
+## Denemek
+
+`web/index.html` dosyasını çift tıklayın. Sol kutuya yazın, sağda düzeltilmiş hali çıkar. Sarı kelimeye dokununca diğer seçeneğe geçer.
+
+## Python
+
+    import sys; sys.path.insert(0, "python")      # paket henüz PyPI'da değil
+    from harfiyen import restore, analyze
+
+    restore("yonetim kurulu uyeleri soyle dedi")   # 'yönetim kurulu üyeleri şöyle dedi'
+    metin, kelimeler = analyze("Dedem gecen yil oldu.")
+    # kelimeler: [{'start':…, 'end':…, 'original':'oldu', 'restored':'öldü', 'unsure':True, 'alternatives':['oldu']}, …]
+
+Komut satırı (`python/` klasöründen): `python3 -m harfiyen "cok guzel"` · `--mark` emin olunmayan kelimenin sonuna ? koyar ·
+`--force` Türkçe harfli cümleleri de düzeltir · `--words dosya.txt` kişisel sözlük.
+
+## JavaScript
+
+    <script src="js/harfiyen-data.js"></script>
+    <script src="js/harfiyen.js"></script>
+    <script> harfiyen.restore("cok guzel"); </script>
+
+Node: `const harfiyen = require('./js/harfiyen.js'); harfiyen.restore('cok guzel')` · komut satırı: `node js/cli.js "cok guzel"`.
+
+## Doğruluk
+
+Doğru yazılmış metnin Türkçe harfleri silinip araca geri düzelttirildi. Test metinleri eğitimde kullanılmadı; ayarlar ayrı geliştirme setlerinde yapıldı. Ölçüm: 7 Aralık 2026, sürüm 0.2.0.
+
+| | Akademik (UD, 2.079 cümle) | Günlük (Tatoeba, 20.000) | Haber 2024 (20.000) |
+|---|---|---|---|
+| **Kelime doğruluğu** | | | |
+| harfiyen 0.2.0 | **%99,36** | **%99,76** | **%99,68** |
+| harfiyen 0.1.0 | %99,19 | %99,68 | %99,57 |
+| Yüret tablosu (2010) | %98,53 | %99,09 | %98,78 |
+| turkce-kit 0.2.1 | %98,40 | %98,90 | %98,61 |
+| **Cümlenin tamamı doğru** | | | |
+| harfiyen 0.2.0 | **%94,9** | **%98,8** | **%95,9** |
+| harfiyen 0.1.0 | %93,5 | %98,4 | %94,6 |
+| Yüret tablosu (2010) | %88,8 | %95,6 | %85,5 |
+| turkce-kit 0.2.1 | %87,6 | %94,6 | %83,6 |
+| **Zaten doğru metinde değiştirilen kelime** | | | |
+| harfiyen 0.2.0 | **%0,03** | **%0,03** | **%0,01** |
+| harfiyen 0.1.0 | %0,04 | %0,04 | %0,01 |
+| Yüret tablosu (2010) | %1,47 | %0,91 | %1,22 |
+| turkce-kit 0.2.1 | %0,32 | %0,33 | %0,21 |
+
+harfiyen 0.2.0 kelimelerin %1,4–3,7'sini "emin değilim" diye işaretler (haber %1,4 · günlük %1,6 · akademik %3,7); işaretlemediği kelimelerde hata oranı %0,05–0,17'dir (günlük %0,05 · haber %0,09 · akademik %0,17). 0.1.0'da bu değerler %2,0–4,9 ve %0,07–0,17 idi.
+
+Sınırlar: yöntem yüzde yüz doğru olamaz. "Dedem oldu / öldü" gibi cümlelerde bilgi yazıda yoktur; özel isimler ve yabancı kelimeler tahmindir. Tatoeba eğitim ve test cümleleri birbirine benzeyebildiği için o sütun biraz iyimser olabilir. Test setleri iki kez kullanıldı (0.1.0 ve 0.2.0 için birer ölçüm); ayarlar ikisinde de yalnızca geliştirme setlerinde seçildi. Kalan "hataların" bir kısmı test metnindeki yazım hatalarıdır (araç doğrusunu yazıyor, metin yanlış).
+
+## Nasıl çalışır
+
+1. **Sözlük**: 136 milyon kelimelik metinden (haber, ansiklopedi, web, günlük cümleler) çıkarılan kelime listesi. Tek doğru yazımı olan kelime doğrudan düzeltilir.
+2. **Bağlam**: birden çok doğru yazımı olan ~7.500 kelime (oldu/öldü, su/şu, on/ön, -in/-ın ekleri…) için aynı cümledeki komşu kelimelere ve onların ilk harflerine (köküne), ünlü uyumuna, sayılara ve kısaltmalara bakan küçük bir istatistik modeli karar verir.
+3. **Kalıp tablosu**: sözlükte olmayan kelimeler için Deniz Yüret'in harf kalıpları tablosu kullanılır.
+4. **Güven**: modelin kararsız kaldığı ve sözlükte olmayan kelimeler işaretlenir.
+
+Python ve JavaScript sürümleri aynı veri dosyasını okur ve 30.000 üretilmiş girdide birebir aynı sonucu verir (`tests/agreement.py`).
+
+## Sürüm notları
+
+**0.2.0** (7 Aralık 2026) — hatalar yaklaşık dörtte bir azaldı, veri dosyası 3 MB'ın altında kaldı.
+- Eğitim metni 3 katına çıktı (44 → 136 milyon kelime); bağlama bakılan kelime sayısı 3.300 → 7.500.
+- Yeni bağlam bilgisi: komşu kelimenin ilk dört harfi ("işe git-", "su iç-"); günlük dil cümlelerine eğitimde daha fazla ağırlık.
+- Düzeltme: çok cümleli metinde bir cümlenin kararı artık sonraki cümlenin ilk kelimesinden etkilenmiyor.
+- Baş harfler (`S.`) "emin değilim" diye işaretleniyor.
+- Veri dosyası daha sıkı bir biçimde saklanıyor (0.1.0 veri dosyasıyla uyumlu değil; kod ve veri birlikte güncellenmeli).
+
+**0.1.0** (7 Aralık 2026) — ilk sürüm.
+
+## Geliştirme
+
+    python3 tests/test_vectors.py
+    node tests/test_vectors.js
+
+Veri dosyasını yeniden üretmek ve ölçmek için `tools/` ve `bench/README.md`.
+
+## Lisans ve teşekkür
+
+Kod: MIT. Veri dosyasındaki kalıp tablosu Deniz Yüret'e aittir (MIT); kelime istatistikleri Leipzig Corpora Collection ve Tatoeba metinlerinden hesaplanmıştır. Ayrıntılar: `NOTICE`.
+
+Bu alandaki önceki çalışmalar: Gökhan Tür'ün deasciifier'ı, Deniz Yüret'in Emacs turkish-mode'u, Emre Sevinç'in Python aktarımı, turkce-kit.

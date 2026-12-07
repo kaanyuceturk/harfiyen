@@ -1,0 +1,10 @@
+harfiyen 0.2.0, shipped Python runtime, TEST sets (tools/lab_shipped.py <workdir> test - - brief), 2026-12-07
+ud_test: word 99.363  sentence 94.90  damage 0.0277  marked 3.66%  error among unmarked 0.167%  errors 115 (marked 86)  42852 words/s
+tatoeba_test: word 99.763  sentence 98.83  damage 0.0283  marked 1.59%  error among unmarked 0.052%  errors 243 (marked 190)  75052 words/s
+news24_test: word 99.679  sentence 95.92  damage 0.0092  marked 1.44%  error among unmarked 0.092%  errors 904 (marked 650)  74755 words/s
+
+DEV sets, same build:
+pattern port vs original on 383775 words: mismatches 0 []
+ud_dev: word 99.385  sentence 95.14  damage 0.0216  marked 3.82%  error among unmarked 0.163%  errors 114 (marked 85)  43442 words/s
+tatoeba_dev: word 99.779  sentence 98.92  damage 0.0232  marked 1.62%  error among unmarked 0.053%  errors 228 (marked 174)  78594 words/s
+news24_dev: word 99.672  sentence 95.80  damage 0.0079  marked 1.53%  error among unmarked 0.094%  errors 460 (marked 331)  80854 words/s

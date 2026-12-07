@@ -1,0 +1,373 @@
+/* harfiyen - Turkish diacritics restoration tool ("cok guzel" -> "çok güzel").
+ * Classic script: works from a double-clicked page (<script src="harfiyen-data.js"> first) and in Node (require).
+ * This file follows python/harfiyen/core.py step by step; change both together and run tests/agreement.py. */
+(function (root) {
+  'use strict';
+
+  var WORD = /[A-Za-zçğıöşüÇĞİÖŞÜâîûÂÎÛ]+/g;
+  var TR_CHARS = 'çğıöşüÇĞİÖŞÜâîûÂÎÛ';
+  var UPPER = 'ABCDEFGHIJKLMNOPQRSTUVWXYZÇĞİÖŞÜÂÎÛ';
+  var AMBIGUOUS = 'cgiosu';
+  var INITIALS = 'CIOSU';              /* capitals that may stand for Ç İ Ö Ş Ü when used as an initial (no name starts with Ğ) */
+  var VOWELS = 'aeıioöuü';
+  var APOS = "'’‘ʼ";
+  var SPACES = ' \t\r\n\u00a0';
+  var CLOSERS = '"\'”’)]»';
+  var FOREIGN_LETTERS = 'qwx';
+  /* frequent English words that are not Turkish words: a sentence where they are a quarter of the words is left alone */
+  var ENGLISH = new Set(('the and of to for with this that are was you have from by or we they his will would what which there ' +
+    'their but all were been your if my she its our who how when where why than then them these those ' +
+    'about into over after before because could should does did being more most some any').split(' '));
+  var ASCII_UP = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ', ASCII_LO = 'abcdefghijklmnopqrstuvwxyz';
+  var FOLD = {}, LOWER = {}, UPCHAR = {};
+  for (var q = 0; q < 26; q++) { FOLD[ASCII_UP[q]] = ASCII_LO[q]; LOWER[ASCII_UP[q]] = ASCII_LO[q]; UPCHAR[ASCII_LO[q]] = ASCII_UP[q]; }
+  var pairs = { 'ç': 'c', 'ğ': 'g', 'ı': 'i', 'ö': 'o', 'ş': 's', 'ü': 'u', 'Ç': 'c', 'Ğ': 'g', 'İ': 'i', 'Ö': 'o', 'Ş': 's', 'Ü': 'u', 'â': 'a', 'î': 'i', 'û': 'u', 'Â': 'a', 'Î': 'i', 'Û': 'u' };
+  for (var k1 in pairs) FOLD[k1] = pairs[k1];
+  var low = { 'I': 'ı', 'İ': 'i', 'Ç': 'ç', 'Ğ': 'ğ', 'Ö': 'ö', 'Ş': 'ş', 'Ü': 'ü', 'Â': 'â', 'Î': 'î', 'Û': 'û' };
+  for (var k2 in low) LOWER[k2] = low[k2];
+  var up = { 'i': 'İ', 'ı': 'I', 'ç': 'Ç', 'ğ': 'Ğ', 'ö': 'Ö', 'ş': 'Ş', 'ü': 'Ü', 'â': 'Â', 'î': 'Î', 'û': 'Û' };
+  for (var k3 in up) UPCHAR[k3] = up[k3];
+  var PAT_LEFT = { 'ç': 'C', 'ğ': 'G', 'ı': 'I', 'ö': 'O', 'ş': 'S', 'ü': 'U' };
+  var TOGGLE = { 'c': 'ç', 'g': 'ğ', 'i': 'ı', 'o': 'ö', 's': 'ş', 'u': 'ü' };
+  var DOMAIN = /^[A-Za-z0-9_.-]+\.(com|net|org|edu|gov|io|tr|co|info|biz|me|app|dev|ai|de|uk|ru|fr|eu|tv)(\.[A-Za-z]{2})?([\/:?#].*)?$/i;
+  var DOTTED = /^\p{L}{1,2}(\.\p{L}{1,2})+\.?[,;:!?)]*$/u;
+  var CHUNK = /\S+/g;
+  var IS_ALPHA = /^\p{L}$/u, IS_SPACE = /^\s$/;
+
+  function mapChars(word, table) { var r = ''; for (var i = 0; i < word.length; i++) { var c = word[i]; r += table[c] !== undefined ? table[c] : c; } return r; }
+  function keyOf(word) { return mapChars(word, FOLD); }
+  function trLower(word) { return mapChars(word, LOWER); }
+  function hasAny(word, set) { for (var i = 0; i < word.length; i++) if (set.indexOf(word[i]) >= 0) return true; return false; }
+  function allUpper(word) { for (var i = 0; i < word.length; i++) if (UPPER.indexOf(word[i]) < 0) return false; return true; }
+  function isAlpha(c) { return c !== undefined && c !== '' && IS_ALPHA.test(c); }
+  function recase(src, form) {
+    var r = '';
+    for (var i = 0; i < form.length; i++) { var o = form[i]; r += (UPPER.indexOf(src[i]) >= 0 && UPCHAR[o] !== undefined) ? UPCHAR[o] : o; }
+    return r;
+  }
+  function lastVowel(form) { for (var i = form.length - 1; i >= 0; i--) if (VOWELS.indexOf(form[i]) >= 0) return form[i]; return '-'; }
+  function digitClass(num) {
+    var z = num.length - num.replace(/0+$/, '').length;
+    if (z === 0) return num[num.length - 1];
+    if (z === 1) return (num.length > 1 ? num[num.length - 2] : '') + '0';
+    return 'z' + Math.min(z, 9);
+  }
+  function gluedStem(text, toks, i) {
+    var s = toks[i][0];
+    if (s < 2 || APOS.indexOf(text[s - 1]) < 0) return null;
+    if (i > 0 && toks[i - 1][1] === s - 1) return ['word', null];
+    var j = s - 1;
+    while (j > 0 && text[j - 1] >= '0' && text[j - 1] <= '9') j--;
+    if (j < s - 1) return ['num', digitClass(text.slice(j, s - 1))];
+    return null;
+  }
+  /* Does a sentence end in text[a:b], the gap between two words? Yes at ! ? or a line end, and at a full stop
+   * that is followed by a space (closing quotes may stand in between) and does not follow a digit ("19. yuzyil"). */
+  function isBreak(text, a, b) {
+    for (var j = a; j < b; j++) {
+      var c = text[j];
+      if (c === '!' || c === '?' || c === '\n') return true;
+      if (c === '.' && !(text[j - 1] >= '0' && text[j - 1] <= '9')) {
+        var k = j + 1;
+        while (k < b && CLOSERS.indexOf(text[k]) >= 0) k++;
+        if (k < b && SPACES.indexOf(text[k]) >= 0) return true;
+      }
+    }
+    return false;
+  }
+  /* Token ranges [first, end] of the sentences of a text. */
+  function sentences(text, toks) {
+    var out = [], start = 0;
+    for (var i = 1; i <= toks.length; i++) {
+      if (i === toks.length || isBreak(text, toks[i - 1][1], toks[i][0])) { out.push([start, i]); start = i; }
+    }
+    return out;
+  }
+  /* Context features of token i inside its sentence toks[lo:hi]; prevForm is null at the start of the sentence.
+   * Nothing outside the sentence is looked at: the models are trained on single sentences. */
+  function features(text, toks, keys, i, prevForm, lo, hi) {
+    var s = toks[i][0], e = toks[i][1], w = toks[i][2];
+    var l1 = i > lo ? keys[i - 1] : '^', r1 = i + 1 < hi ? keys[i + 1] : '$';
+    var f = ['l:' + l1, 'r:' + r1, 'L:' + (i - 2 >= lo ? keys[i - 2] : '^'), 'R:' + (i + 2 < hi ? keys[i + 2] : '$'), 'ls:' + l1.slice(-3), 'rs:' + r1.slice(-3)];
+    /* how the neighbours begin: Turkish words carry their meaning at the front ("ise git-", "su ic-") */
+    if (l1.length > 4) f.push('lp:' + l1.slice(0, 4));
+    if (r1.length > 4) f.push('rp:' + r1.slice(0, 4));
+    var stem = gluedStem(text, toks, i);
+    if (stem !== null) {
+      if (stem[0] === 'word') {
+        var pw = toks[i - 1][2];
+        if (pw.length > 1 && allUpper(pw)) {
+          var lc = pw[pw.length - 1];
+          f.push('ac:' + (FOLD[lc] !== undefined ? FOLD[lc] : lc).toUpperCase());
+          f.push('acv:' + (prevForm ? lastVowel(prevForm) : '-'));
+        } else {
+          f.push('a:' + (prevForm ? lastVowel(prevForm) : '-'));
+        }
+      } else {
+        f.push('d:' + stem[1]);
+      }
+    } else if (prevForm !== null) {
+      f.push('v:' + lastVowel(prevForm));
+    }
+    if (UPPER.indexOf(w[0]) >= 0) {
+      f.push('C:1');                                   /* typed with a capital */
+      if (i > lo && stem === null) f.push('c:1');      /* ... and not at the start: a name */
+    }
+    var nxt = text.slice(e, e + 1);
+    if (nxt && !IS_SPACE.test(nxt) && !IS_ALPHA.test(nxt)) f.push('p:' + nxt);
+    return f;
+  }
+
+  function fnv(key, h) {
+    for (var i = 0; i < key.length; i++) h = Math.imul(h ^ key.charCodeAt(i), 0x01000193) >>> 0;
+    return h;
+  }
+  /* 32-bit hash of a feature string over its UTF-16 units (the Python port computes the same number) */
+  function featHash(s) {
+    var h = 0x811C9DC5;
+    for (var i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 0x01000193) >>> 0;
+    return (h ^ (h >>> 16)) >>> 0;
+  }
+  /* Sorted word list stored front-coded: each entry = one character saying how many leading letters it shares
+   * with the previous word (code - 48), then the rest of the word. */
+  function unpackWords(packed) {
+    var out = [], prev = '', parts = packed.split('\n');
+    for (var i = 0; i < parts.length; i++) {
+      var e = parts[i];
+      if (e) { prev = prev.slice(0, e.charCodeAt(0) - 48) + e.slice(1); out.push(prev); }
+    }
+    return out;
+  }
+  function b64decode(s) {
+    var A = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/';
+    var lut = new Uint8Array(128), i;
+    for (i = 0; i < 64; i++) lut[A.charCodeAt(i)] = i;
+    var len = s.length, pad = s[len - 1] === '=' ? (s[len - 2] === '=' ? 2 : 1) : 0;
+    var out = new Uint8Array(len / 4 * 3 - pad), o = 0;
+    for (i = 0; i < len; i += 4) {
+      var v = (lut[s.charCodeAt(i)] << 18) | (lut[s.charCodeAt(i + 1)] << 12) | (lut[s.charCodeAt(i + 2)] << 6) | lut[s.charCodeAt(i + 3)];
+      if (o < out.length) out[o++] = (v >> 16) & 255;
+      if (o < out.length) out[o++] = (v >> 8) & 255;
+      if (o < out.length) out[o++] = v & 255;
+    }
+    return out;
+  }
+  function Bloom(m, k, bits) { this.m = m; this.k = k; this.bits = bits; }
+  Bloom.prototype.has = function (key) {
+    var h1 = fnv(key, 0x811C9DC5), h2 = (fnv(key, 0x01234567) | 1) >>> 0;
+    for (var i = 0; i < this.k; i++) {
+      var p = (h1 + i * h2) % this.m;
+      if (!(this.bits[Math.floor(p / 8)] & (1 << (p % 8)))) return false;
+    }
+    return true;
+  };
+
+  /* Deniz Yüret's pattern table (decision list over a 10-character window), applied to one word. */
+  function patternWord(table, key) {
+    var out = key.split(''), n = key.length;
+    for (var i = 0; i < n; i++) {
+      var tbl = table[key[i]];
+      if (tbl === undefined) continue;
+      var left = '';
+      for (var j = Math.max(0, i - 10); j < i; j++) left += PAT_LEFT[out[j]] !== undefined ? PAT_LEFT[out[j]] : out[j];
+      while (left.length < 10) left = ' ' + left;
+      var rest = key.slice(i + 1, i + 11);
+      var s = left + 'X' + rest + (rest.length < 10 ? ' ' : '');
+      var size = tbl.__n, rank = 2 * size, ls = s.length;
+      for (var start = 0; start < 11; start++) {
+        for (var end = 11; end <= ls; end++) {
+          var r = tbl.get(s.slice(start, end));
+          if (r && Math.abs(r) < Math.abs(rank)) rank = r;
+        }
+      }
+      if (rank > 0) out[i] = TOGGLE[key[i]];
+    }
+    return out.join('');
+  }
+
+  function Harfiyen(data) {
+    data = data || defaultData();
+    if (!data) throw new Error('harfiyen: data not loaded (include harfiyen-data.js before harfiyen.js)');
+    this.version = data.version;
+    this.patterns = {};
+    for (var letter in data.patterns) {
+      var m = new Map(), src = data.patterns[letter], cnt = 0;
+      for (var p in src) { m.set(p, src[p]); cnt++; }
+      m.__n = cnt;
+      this.patterns[letter] = m;
+    }
+    this.exceptions = new Map();
+    var ex = unpackWords(data.exceptions);
+    for (var i = 0; i < ex.length; i++) this.exceptions.set(keyOf(ex[i]), ex[i]);
+    /* context choosers: forms + bias per key, weights packed in one byte string and decoded on first use */
+    this.blob = b64decode(data.ctx_w);
+    this.ctx = new Map();
+    var meta = data.ctx_meta, entries = data.ctx_forms.split('\n'), mp = 0, off = 0;
+    for (i = 0; i < entries.length; i++) {
+      var forms = entries[i].split(' '), n = forms.length;
+      this.ctx.set(keyOf(forms[0]), [forms, meta.slice(mp, mp + n), meta[mp + n], off, meta[mp + n + 1], null]);
+      off += meta[mp + n + 1];
+      mp += n + 2;
+    }
+    this.known = new Bloom(data.bloom.m, data.bloom.k, b64decode(data.bloom.bits));
+    this.unsureMargin = data.unsure_margin;
+    this.user = new Map();
+    this.cache = new Map();
+  }
+
+  /* Words that must always come out this way (names, jargon), e.g. ["Işık", "asma", "su"]. */
+  Harfiyen.prototype.addWords = function (words) {
+    for (var i = 0; i < words.length; i++) { var w = words[i].trim(); if (w) this.user.set(keyOf(w), trLower(w)); }
+  };
+
+  /* Per token, the kind of sentence it stands in: 0 = typed without Turkish letters (restore it),
+   * 1 = evidently typed with Turkish letters already (only repair spellings that cannot be right), 2 = not Turkish. */
+  function segments(toks, keys, sents) {
+    var flags = [], i, j;
+    for (i = 0; i < toks.length; i++) flags.push(0);
+    for (i = 0; i < sents.length; i++) {
+      var start = sents[i][0], end = sents[i][1], n = end - start, t = 0, f = 0;
+      for (j = start; j < end; j++) {
+        if (hasAny(toks[j][2], TR_CHARS)) t++;
+        if (ENGLISH.has(keys[j])) f++;
+      }
+      var kind = (f >= 3 && f * 4 >= n) ? 2 : (t >= 1 && t * 6 >= n) ? 1 : 0;
+      if (kind) for (j = start; j < end; j++) flags[j] = kind;
+    }
+    return flags;
+  }
+  function skipSpans(text) {
+    var out = [], m;
+    CHUNK.lastIndex = 0;
+    while ((m = CHUNK.exec(text)) !== null) {
+      var c = m[0];
+      if (c.indexOf('@') >= 0 || c.indexOf('://') >= 0 || c.toLowerCase().indexOf('www.') === 0 || DOMAIN.test(c) || DOTTED.test(c)) out.push([m.index, m.index + c.length]);
+    }
+    return out;
+  }
+  /* Decode one key's weights: hash delta as varint, then one signed byte per form (a single byte when there
+   * are two forms, the second being its negative). */
+  Harfiyen.prototype._weights = function (e) {
+    var n = e[0].length, blob = this.blob, pos = e[3], end = e[3] + e[4], w = new Map(), h = 0, v, j;
+    while (pos < end) {
+      var d = 0, shift = 0, b;
+      do { b = blob[pos++]; d += (b & 127) * Math.pow(2, shift); shift += 7; } while (b >= 128);
+      h += d;
+      if (n === 2) {
+        v = blob[pos++];
+        if (v > 127) v -= 256;
+        w.set(h, [v, -v]);
+      } else {
+        var vec = [];
+        for (j = 0; j < n; j++) { v = blob[pos + j]; vec.push(v > 127 ? v - 256 : v); }
+        pos += n;
+        w.set(h, vec);
+      }
+    }
+    e[5] = w;
+    return w;
+  };
+  Harfiyen.prototype._choose = function (key, feats) {
+    var e = this.ctx.get(key), n = e[0].length, sc = e[1].slice(), j;
+    var w = e[5] !== null ? e[5] : this._weights(e);
+    var mask = Math.pow(2, e[2]) - 1;
+    for (var i = 0; i < feats.length; i++) {
+      var v = w.get((featHash(feats[i]) & mask) >>> 0);
+      if (v !== undefined) for (j = 0; j < n; j++) sc[j] += v[j];
+    }
+    var best = 0, second = -1;
+    for (j = 1; j < n; j++) if (sc[j] > sc[best]) best = j;
+    for (j = 0; j < n; j++) if (j !== best && (second < 0 || sc[j] > sc[second])) second = j;
+    return [best, sc[best] - sc[second]];
+  };
+  Harfiyen.prototype._pattern = function (key) {
+    var r = this.cache.get(key);
+    if (r === undefined) {
+      if (this.cache.size > 50000) this.cache.clear();
+      r = patternWord(this.patterns, key);
+      this.cache.set(key, r);
+    }
+    return r;
+  };
+
+  /* Returns {text, words}. words: one entry per changed or unsure word:
+   * {start, end, original, restored, unsure, alternatives}. */
+  Harfiyen.prototype.analyze = function (text, force) {
+    var toks = [], keys = [], m, i;
+    WORD.lastIndex = 0;
+    while ((m = WORD.exec(text)) !== null) { toks.push([m.index, m.index + m[0].length, m[0]]); keys.push(keyOf(m[0])); }
+    var sents = sentences(text, toks), seg = [], loOf = [], hiOf = [];
+    if (force) for (i = 0; i < toks.length; i++) seg.push(0); else seg = segments(toks, keys, sents);
+    for (i = 0; i < sents.length; i++) for (var t2 = sents[i][0]; t2 < sents[i][1]; t2++) { loOf.push(sents[i][0]); hiOf.push(sents[i][1]); }
+    var skips = skipSpans(text), si = 0;
+    var out = text.split(''), words = [], prevForm = null, ntext = text.length;
+    for (i = 0; i < toks.length; i++) {
+      var s = toks[i][0], e = toks[i][1], w = toks[i][2], key = keys[i];
+      var form = null, unsure = false, alts = [];
+      while (si < skips.length && skips[si][1] <= s) si++;
+      var skipped = si < skips.length && skips[si][0] <= s;
+      var foreign = (s > 0 && isAlpha(text[s - 1])) || (e < ntext && isAlpha(text[e]));
+      if (skipped || foreign || seg[i] === 2 || hasAny(w, TR_CHARS) || !hasAny(key, AMBIGUOUS) || hasAny(key, FOREIGN_LETTERS)) {
+        /* leave as typed */
+      } else if (this.user.has(key)) {
+        form = this.user.get(key);
+      } else if (seg[i] === 1) {
+        /* sentence already has Turkish letters: touch a word only if its plain spelling is not a word at all */
+        /* (names are left alone: a capitalised word that looks wrong is usually foreign) */
+        if (w.length > 1 && UPPER.indexOf(w[0]) < 0 && !this.ctx.has(key)) {
+          if (this.exceptions.has(key)) form = this.exceptions.get(key);
+          else if (this.known.has(key)) form = this._pattern(key);
+        }
+      } else if (w.length === 1 && gluedStem(text, toks, i) === null) {
+        /* a single letter stays as typed; a capital initial ("S." may stand for "Ş.") is marked for a look */
+        if (INITIALS.indexOf(w) >= 0 && e < ntext && text[e] === '.') {
+          form = trLower(w);
+          unsure = true;
+          alts = [form === key ? TOGGLE[key] : key];
+        }
+      } else if (this.ctx.has(key)) {
+        var forms = this.ctx.get(key)[0];
+        var ch = this._choose(key, features(text, toks, keys, i, i > loOf[i] ? prevForm : null, loOf[i], hiOf[i]));
+        form = forms[ch[0]];
+        unsure = ch[1] < this.unsureMargin;
+        for (var j = 0; j < forms.length; j++) if (j !== ch[0]) alts.push(forms[j]);
+      } else if (this.exceptions.has(key)) {
+        form = this.exceptions.get(key);
+      } else {
+        var known = this.known.has(key);
+        if (!known && w.length > 1 && allUpper(w)) {
+          /* unknown word in capitals: an abbreviation or a code, leave it */
+        } else {
+          form = this._pattern(key);
+          if (!known) { unsure = true; if (form !== key) alts = [key]; }
+        }
+      }
+      if (form !== null && form.length === e - s) {
+        var nw = recase(w, form);
+        if (nw !== w || unsure) words.push({ start: s, end: e, original: w, restored: nw, unsure: unsure, alternatives: alts });
+        for (var c = 0; c < nw.length; c++) out[s + c] = nw[c];
+        prevForm = form;
+      } else {
+        prevForm = trLower(w);
+      }
+    }
+    return { text: out.join(''), words: words };
+  };
+  Harfiyen.prototype.restore = function (text, force) { return this.analyze(text, force).text; };
+
+  function defaultData() {
+    if (root && root.HARFIYEN_DATA) return root.HARFIYEN_DATA;
+    if (typeof module !== 'undefined' && module.exports && typeof require === 'function') return require('./harfiyen-data.js');
+    return null;
+  }
+  var shared = null;
+  function engine() { if (!shared) shared = new Harfiyen(); return shared; }
+  var api = {
+    Harfiyen: Harfiyen,
+    keyOf: keyOf,
+    recase: recase,
+    restore: function (text, force) { return engine().restore(text, force); },
+    analyze: function (text, force) { return engine().analyze(text, force); }
+  };
+  if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.harfiyen = api;
+})(typeof globalThis !== 'undefined' ? globalThis : this);

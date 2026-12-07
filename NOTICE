@@ -1,0 +1,26 @@
+harfiyen - Turkish diacritics restoration tool
+
+The code in this repository is under the MIT License (see LICENSE).
+
+The data file (python/harfiyen/harfiyen-data.json, js/harfiyen-data.js) contains material from others:
+
+1. "patterns": the pattern table of the Emacs turkish-mode.
+   Copyright (C) 2006, 2010 Deniz Yüret. MIT License.
+   https://github.com/emres/turkish-mode  -  taken from the Python port by Emre Sevinç
+   (https://github.com/emres/turkish-deasciifier, public domain).
+   The matching code in this repository is a new implementation of that method.
+
+2. "exceptions", "ctx_forms", "ctx_meta", "ctx_w", "bloom": word statistics computed from
+   - Leipzig Corpora Collection, Turkish: tur_news_2019_1M, tur_news_2020_1M, tur_news_2022_1M, tur_news_2023_1M,
+     tur_newscrawl_2018_1M, tur_wikipedia_2016_1M, tur_wikipedia_2021_1M, tur-tr_web_2015_1M, tur-tr_web_2019_1M,
+     tur_mixed_2014_1M
+     (D. Goldhahn, T. Eckart, U. Quasthoff: Building Large Monolingual Dictionaries at the Leipzig Corpora
+     Collection: From 100 to 200 Languages. LREC 2012). https://wortschatz.uni-leipzig.de/en/download/Turkish
+     Licence: Creative Commons CC BY, per the collection's Terms of Usage
+     (https://wortschatz.uni-leipzig.de/en/usage).
+   - Tatoeba Turkish sentences, https://tatoeba.org  (CC BY 2.0 FR).
+   No sentences are included; only word lists, counts turned into weights, and a hash filter.
+
+Used for measurement only (nothing from them is in the data file):
+   - Universal Dependencies Turkish BOUN and IMST treebanks (CC BY-SA 4.0)
+   - Leipzig tur_news_2024_100K

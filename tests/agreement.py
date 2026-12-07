@@ -1,0 +1,51 @@
+"""Prove the Python and JavaScript ports give identical output on many generated inputs.
+Usage: python3 -I tests/agreement.py <workdir> [n=30000]     (needs node; corpora from <workdir>, see bench/README.md)
+Inputs: dev sentences stripped of diacritics, the same sentences untouched, half-stripped, upper-cased,
+and sentences with web addresses / numbers / odd punctuation mixed in."""
+import json, os, random, subprocess, sys, tempfile
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, os.path.join(ROOT, 'tools')); sys.path.insert(0, os.path.join(ROOT, 'python'))
+from common import ud, tatoeba_split, news_split, asciify
+from harfiyen.core import Harfiyen
+
+W = sys.argv[1]
+N = int(sys.argv[2]) if len(sys.argv) > 2 else 30000
+rng = random.Random(3)
+_, td, _ = tatoeba_split(W); _, nd = news_split(W)
+src = list(ud(W, ['boun-dev', 'imst-dev'])) + td + nd
+rng.shuffle(src)
+extras = [' www.ornek.com.tr ', ' ali@ornek.com ', " 2024'un ", " ABD'nin ", ' T.C. ', ' (cok) ', ' "isik" ', '\n', ' 😀 ', ' café ', ' ISIK ', " 5'i "]
+inputs = []
+for i, s in enumerate(src[:N]):
+    m = i % 6
+    if m == 0: t = asciify(s)
+    elif m == 1: t = s
+    elif m == 2: t = ' '.join(asciify(w) if rng.random() < 0.5 else w for w in s.split(' '))
+    elif m == 3: t = asciify(s).upper()
+    elif m == 4:
+        ws = asciify(s).split(' '); ws.insert(rng.randrange(len(ws) + 1), rng.choice(extras).strip() or '\n'); t = ' '.join(ws)
+    else: t = asciify(s) + ' ' + asciify(src[(i * 7) % len(src)])
+    inputs.append(t)
+h = Harfiyen()
+py = []
+for t in inputs:
+    o, words = h.analyze(t)
+    py.append([o, [[x['start'], x['end'], x['restored'], x['unsure'], x['alternatives']] for x in words]])
+with tempfile.TemporaryDirectory() as d:
+    with open(d + '/in.json', 'w', encoding='utf-8') as f:
+        json.dump(inputs, f, ensure_ascii=False)
+    js = '''const h=require(process.argv[2]);const fs=require('fs');const inp=JSON.parse(fs.readFileSync(process.argv[3],'utf8'));
+fs.writeFileSync(process.argv[4],JSON.stringify(inp.map(t=>{const r=h.analyze(t);return [r.text,r.words.map(x=>[x.start,x.end,x.restored,x.unsure,x.alternatives])];})));'''
+    with open(d + '/run.js', 'w') as f:
+        f.write(js)
+    subprocess.run(['node', d + '/run.js', os.path.join(ROOT, 'js', 'harfiyen.js'), d + '/in.json', d + '/out.json'], check=True)
+    with open(d + '/out.json', encoding='utf-8') as f:
+        jsout = json.load(f)
+# JavaScript counts positions in UTF-16 units; inputs with characters outside the basic plane are compared on text only
+diff_text = [i for i in range(len(inputs)) if py[i][0] != jsout[i][0]]
+bmp = [i for i in range(len(inputs)) if all(ord(c) < 0x10000 for c in inputs[i])]
+diff_words = [i for i in bmp if py[i][1] != jsout[i][1]]
+print(f'inputs {len(inputs)}  text differences {len(diff_text)}  word-list differences {len(diff_words)} (of {len(bmp)} compared)')
+for i in (diff_text + diff_words)[:5]:
+    print(' IN ', inputs[i]); print(' PY ', py[i]); print(' JS ', jsout[i])
+sys.exit(1 if diff_text or diff_words else 0)

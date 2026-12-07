@@ -1,0 +1,22 @@
+[build-system]
+requires = ["setuptools>=61"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "harfiyen"
+version = "0.2.0"
+description = "Turkish diacritics restoration tool (deasciifier): cok guzel -> çok güzel"
+readme = "README.md"
+requires-python = ">=3.9"
+license = { text = "MIT (code), see NOTICE for the data file" }
+keywords = ["turkish", "türkçe", "deasciifier", "diacritics", "diacritics restoration", "nlp"]
+dependencies = []
+
+[project.scripts]
+harfiyen = "harfiyen.__main__:main"
+
+[tool.setuptools]
+packages = ["harfiyen"]
+
+[tool.setuptools.package-data]
+harfiyen = ["harfiyen-data.json"]
