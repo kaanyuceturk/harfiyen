@@ -1,41 +1,39 @@
-// harfiyen.service: two macOS Services menu entries that restore Turkish letters in the selected text.
+// harfiyen.service: restores Turkish letters in the selected text of any Mac app.
 //
-// 1. "restore": the app hands over the selection as rich text (RTFD or RTF) when it has it; only the letters that
-//    change are replaced inside that rich text, so fonts, bold, sizes, lists and pictures stay as they were.
-//    Plain-text apps get plain text back. Shown only where the app offers its selection to Services.
-// 2. "restoreSelection": takes nothing from the app, so it is in the Services menu of every app; it copies and
-//    pastes by keyboard instead (selection.swift). For apps where the first entry does not show up.
+// Services menu entry ("restore"): the app hands over the selection as rich text (RTFD or RTF) when it has it; only
+// the letters that change are replaced inside that rich text, so fonts, bold, sizes, lists and pictures stay as they
+// were. Plain-text apps get plain text back. The system starts the program on demand; it quits after a minute idle.
+//
+// Started with --stay it keeps running and also listens for a global key, ⌃⌥⌘ and the key that types "-" (selection.swift),
+// for apps that show no Services (WhatsApp). A log goes to stderr: what happened per key press, never the text.
 //
 // Built by extras/macos/make_service.py from the Swift files in this folder. Command line (tests, no Services):
 //     harfiyen --text "cok guzel"            prints the restored text
 //     harfiyen --rtf in.rtf out.rtf          restores an RTF file, keeping its formatting
 import AppKit
+import Carbon.HIToolbox
+
+let stay = CommandLine.arguments.contains("--stay")
+
+func note(_ s: String) {
+    let stamp = ISO8601DateFormatter.string(from: Date(), timeZone: .current, formatOptions: [.withFullDate, .withFullTime])
+    FileHandle.standardError.write((stamp + " " + s + "\n").data(using: .utf8)!)
+}
 
 final class Provider: NSObject {
     let engine: Engine
     var idle: Timer?
     init(engine: Engine) { self.engine = engine }
 
-    // Both are named in Info.plist (NSMessage).
+    // Named in Info.plist (NSMessage).
     @objc func restore(_ pboard: NSPasteboard, userData: String, error: AutoreleasingUnsafeMutablePointer<NSString>) {
         defer { quitWhenIdle() }
         if restoreContents(of: pboard, with: engine) == .unreadable { error.pointee = "harfiyen: metin okunamadı" as NSString }
     }
 
-    @objc func restoreSelection(_ pboard: NSPasteboard, userData: String, error: AutoreleasingUnsafeMutablePointer<NSString>) {
-        quitWhenIdle()
-        guard mayPressKeys(ask: true) else {
-            error.pointee = "harfiyen: Erişilebilirlik izni gerekli (Sistem Ayarları > Gizlilik ve Güvenlik > Erişilebilirlik)" as NSString
-            return
-        }
-        DispatchQueue.main.async {               // after this request is answered: see fixSelection
-            fixSelection(with: self.engine)
-            self.quitWhenIdle()
-        }
-    }
-
-    /// The system starts the service when it is asked for; it leaves again after a minute without work.
+    /// The system starts the service when it is asked for; it leaves again after a minute without work (not with --stay).
     func quitWhenIdle() {
+        guard !stay else { return }
         idle?.invalidate()
         idle = Timer.scheduledTimer(withTimeInterval: 60, repeats: false) { _ in NSApp.terminate(nil) }
     }
@@ -70,5 +68,15 @@ app.setActivationPolicy(.prohibited)             // no Dock icon, no window, nev
 let provider = Provider(engine: engine)
 let port = (Bundle.main.object(forInfoDictionaryKey: "HarfiyenPortName") as? String) ?? "harfiyen"
 NSRegisterServicesProvider(provider, port)
+if stay {
+    let key = keyCode(for: "-", fallback: CGKeyCode(kVK_ANSI_Minus))
+    let ok = registerHotKey(keyCode: key, modifiers: UInt32(controlKey | optionKey | cmdKey))
+    note("started; key ⌃⌥⌘- (key code \(key)) " + (ok ? "registered" : "NOT registered (taken by another app?)") + "; may press keys: \(mayPressKeys(ask: true))")
+    hotKeyAction = {
+        let front = NSWorkspace.shared.frontmostApplication?.bundleIdentifier ?? "?"
+        guard mayPressKeys(ask: false) else { NSSound.beep(); note("key in \(front): no Accessibility permission"); return }
+        note("key in \(front): " + fixSelection(with: engine))
+    }
+}
 provider.quitWhenIdle()
 app.run()
