@@ -95,7 +95,8 @@
   var $ = function (id) { return document.getElementById(id); };
   var inp = $('in'), out = $('out'), stat = $('stat'), words = $('words'), force = $('force');
   var menu = $('menu'), menuFor = null;   // menuFor: index (in last.words) of the word whose list is open
-  var spans = [], walkAt = -1;            // spans: one per entry of last.words; walkAt: the word the count button visited last
+  var spans = [], walkAt = -1;            // spans: one per entry of last.words; walkAt: the word visited or changed last
+  var armed = false;                      // true while the user is going through the words (Tab then goes on from walkAt even if the focus got lost)
   var engine, last = { text: '', words: [] }, picks = {};   // picks: "start:original" -> index into choices
   try { engine = new harfiyen.Harfiyen(); $('ver').textContent = 'harfiyen ' + engine.version; }
   catch (e) { $('err').textContent = 'Yüklenemedi: ' + e.message; return; }
@@ -146,7 +147,7 @@
     last = engine.analyze(inp.value, force.checked);
     var keep = {};
     last.words.forEach(function (w) { var k = w.start + ':' + w.original; if (picks[k]) keep[k] = picks[k]; });
-    picks = keep; walkAt = -1;
+    picks = keep; walkAt = -1; armed = false;
     render();
   }
   function fit() {                 // the input box grows with its text (it never scrolls inside)
@@ -160,22 +161,21 @@
   force.addEventListener('change', run);
   words.addEventListener('input', function () { store('harfiyen.words', words.value); later(); });
   function wordSpan(i) { return spans[i]; }
-  function walk() {                // go to the next unsure word after the one visited (or focused) last; after the last one, start again
-    var n = spans.length, from = walkAt, i, j;
-    for (i = 0; i < n; i++) if (spans[i] === document.activeElement) from = i;
-    for (j = 1; j <= n; j++) {
-      i = (from + j + n) % n;
-      if (/\bu\b/.test(spans[i].className)) break;
-    }
-    if (j > n) return;
+  function unsureAt(i) { return spans[i].className.split(' ').indexOf('u') >= 0; }
+  function visit(i) {              // put the focus and the mark on a word; scroll only when it is out of view
     closeMenu();
     var s = spans[i], r = s.getBoundingClientRect(), bar = $('walk').parentNode.parentNode;
     var floor = getComputedStyle(bar).position === 'sticky' ? Math.min(window.innerHeight, bar.getBoundingClientRect().top) : window.innerHeight;
-    walkAt = i;
+    walkAt = i; armed = true;
     s.focus({ preventScroll: true });
     Array.prototype.forEach.call(out.querySelectorAll('.hit'), function (o) { o.classList.remove('hit'); });
     s.classList.add('hit');
     if (r.top < 0 || r.bottom > floor) s.scrollIntoView({ block: 'center', behavior: window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
+  }
+  function walk() {                // the count button: the next unsure word after the one visited (or focused) last; after the last one, start again
+    var n = spans.length, from = walkAt, i, j;
+    for (i = 0; i < n; i++) if (spans[i] === document.activeElement) from = i;
+    for (j = 1; j <= n; j++) { i = (from + j + n) % n; if (unsureAt(i)) { visit(i); return; } }
   }
   $('walk').addEventListener('click', walk);
   out.addEventListener('focusout', function (e) { if (e.target.classList) e.target.classList.remove('hit'); });
@@ -206,11 +206,11 @@
   }
   function act(span) {             // two spellings: switch; more: open (or close) the list
     var i = +span.getAttribute('data-i'), w = last.words[i], k = w.start + ':' + w.original, n = choices(w).length;
+    walkAt = i; armed = true;
     if (n > 2) { var same = menuFor === i; closeMenu(); if (!same) openMenu(span, i); return; }
     picks[k] = ((picks[k] || 0) + 1) % n;
-    var focused = document.activeElement === span;
     render();
-    if (focused && wordSpan(i)) wordSpan(i).focus();
+    wordSpan(i).focus({ preventScroll: true });   // the span was rebuilt: keep the place, so Tab goes on from here
   }
   function wordOf(e) { var t = e.target; return t && t.getAttribute && t.getAttribute('data-i') !== null ? t : null; }
   out.addEventListener('click', function (e) { var s = wordOf(e); if (s) act(s); });
@@ -224,19 +224,31 @@
     var i = menuFor, w = last.words[i], k = w.start + ':' + w.original, n = +b.getAttribute('data-n');
     if (n) picks[k] = n; else delete picks[k];
     render();
-    if (wordSpan(i)) wordSpan(i).focus();
+    walkAt = i; armed = true;
+    wordSpan(i).focus({ preventScroll: true });
   });
   menu.addEventListener('keydown', function (e) {
     var items = menu.children, at = Array.prototype.indexOf.call(items, document.activeElement);
     if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); items[(at + (e.key === 'ArrowDown' ? 1 : items.length - 1)) % items.length].focus(); }
-    else if (e.key === 'Tab') closeMenu();
   });
   document.addEventListener('keydown', function (e) {
     if (e.key === 'Escape' && menuFor !== null) { var s = wordSpan(menuFor); closeMenu(); if (s) s.focus(); }
+    /* Tab among the words is handled here, not left to the browser: from a word (also one just changed, or its open list) it goes to the
+       next unsure word; after the last one to "Kopyala", before the first one back to the input box. Elsewhere on the page Tab is the browser's. */
+    if (e.key !== 'Tab' || e.altKey || e.ctrlKey || e.metaKey) return;
+    var a = document.activeElement, from = spans.indexOf(a);
+    if (menuFor !== null && menu.contains(a)) from = menuFor;
+    else if (from < 0 && armed && (!a || a === document.body)) from = walkAt;
+    if (from < 0) return;
+    var dir = e.shiftKey ? -1 : 1, to = from + dir;
+    while (to >= 0 && to < spans.length && !unsureAt(to)) to += dir;
+    e.preventDefault(); closeMenu();
+    if (to >= 0 && to < spans.length) visit(to); else { armed = false; (e.shiftKey ? inp : $('copy')).focus(); }
   });
   // a touch or click anywhere else closes the list (pointerdown: iOS sends no click for taps on plain text)
   document.addEventListener(window.PointerEvent ? 'pointerdown' : 'mousedown', function (e) {
     if (menuFor !== null && !menu.contains(e.target) && !wordOf(e)) closeMenu();
+    if (!out.contains(e.target) && !menu.contains(e.target) && e.target !== $('walk')) armed = false;
   });
   $('copy').addEventListener('click', function () {
     var t = current(), b = $('copy');

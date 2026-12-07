@@ -21,7 +21,7 @@ Pure Python and pure JavaScript with identical output, no dependencies, 3 MB of 
 
 ## Try it
 
-In the browser: **https://kaanyuceturk.github.io/harfiyen/** (the page is in Turkish; what you type never leaves the page, everything runs in your browser). From a download: double-click `web/index.html`. Type in the left box, the restored text appears on the right. Green = changed word, yellow = unsure word; click a yellow word to switch to the other spelling; a word with more than two spellings (marked ▾) opens a list to pick from. Each press on the count of unsure words under the boxes goes to the next yellow word; the Tab key walks through them too.
+In the browser: **https://kaanyuceturk.github.io/harfiyen/** (the page is in Turkish; what you type never leaves the page, everything runs in your browser). From a download: double-click `web/index.html`. Type in the left box, the restored text appears on the right. Green = changed word, yellow = unsure word; click a yellow word to switch to the other spelling; a word with more than two spellings (marked ▾) opens a list to pick from. Each press on the count of unsure words under the boxes goes to the next yellow word; the Tab key walks through them too and, after the last one, lands on the copy button.
 
 ## Python
 
