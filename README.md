@@ -41,6 +41,12 @@ Komut satırı (`python/` klasöründen): `python3 -m harfiyen "cok guzel"` · `
 
 Node: `const harfiyen = require('./js/harfiyen.js'); harfiyen.restore('cok guzel')` · komut satırı: `node js/cli.js "cok guzel"`.
 
+## macOS'ta her uygulamada
+
+    python3 extras/macos/make_quick_action.py ~/Library/Services
+
+Seçili metni düzelten bir Quick Action kurar: Services menüsünde "harfiyen: Türkçe harfleri düzelt". Kısayol tuşu vermek için: System Settings > Keyboard > Keyboard Shortcuts > Services > Text. Sistemdeki Python'u (`/usr/bin/python3`, Xcode Command Line Tools ile gelir) ve indirdiğiniz klasördeki paketi kullanır; klasörü taşırsanız komutu yeniden çalıştırın.
+
 ## Doğruluk
 
 Doğru yazılmış metnin Türkçe harfleri silinip araca geri düzelttirildi. Test metinleri eğitimde kullanılmadı; ayarlar ayrı geliştirme setlerinde yapıldı. Ölçüm: 7 Aralık 2026, sürüm 0.2.0.

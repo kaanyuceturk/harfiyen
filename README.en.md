@@ -43,6 +43,12 @@ Command line (from the `python/` folder): `python3 -m harfiyen "cok guzel"` · `
 
 Node: `const harfiyen = require('./js/harfiyen.js'); harfiyen.restore('cok guzel')` · command line: `node js/cli.js "cok guzel"`.
 
+## Any app on macOS
+
+    python3 extras/macos/make_quick_action.py ~/Library/Services
+
+Installs a Quick Action that restores the selected text: "harfiyen: Türkçe harfleri düzelt" in the Services menu. To give it a key: System Settings > Keyboard > Keyboard Shortcuts > Services > Text. It uses the system Python (`/usr/bin/python3`, which comes with the Xcode Command Line Tools) and the package in the folder you downloaded; run the command again if you move the folder.
+
 ## Accuracy
 
 Correctly written text had its Turkish letters stripped and was given to each tool to restore. The test texts were not used for training; settings were chosen on separate development sets. Measured on 7 December 2026, version 0.2.0.
