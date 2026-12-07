@@ -43,9 +43,9 @@ Node: `const harfiyen = require('./js/harfiyen.js'); harfiyen.restore('cok guzel
 
 ## macOS'ta her uygulamada
 
-    python3 extras/macos/make_quick_action.py ~/Library/Services
+    python3 extras/macos/make_service.py ~/Library/Services
 
-Seçili metni düzelten bir Quick Action kurar: Services menüsünde "harfiyen: Türkçe harfleri düzelt". Kısayol tuşu vermek için: System Settings > Keyboard > Keyboard Shortcuts > Services > Text. Sistemdeki Python'u (`/usr/bin/python3`, Xcode Command Line Tools ile gelir) ve indirdiğiniz klasördeki paketi kullanır; klasörü taşırsanız komutu yeniden çalıştırın.
+Seçili metni düzelten bir servis kurar: Services menüsünde "harfiyen: Türkçe harfleri düzelt". Kısayol tuşu vermek için: System Settings > Keyboard > Keyboard Shortcuts > Services > Text. Biçimi korumaya çalışır (yazı tipi, kalın, liste, resim): yalnızca değişen harfleri değiştirir; sonucun ne kadar korunduğu uygulamaya bağlıdır. Derlemek için Xcode Command Line Tools (`swiftc`) gerekir; servis kendi motor kopyasını taşır, yeni bir sürümden sonra komutu yeniden çalıştırın. Yalnızca düz metin döndüren, derleme gerektirmeyen bir Automator sürümü de var: `extras/macos/make_quick_action.py`.
 
 ## Doğruluk
 

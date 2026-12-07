@@ -45,9 +45,9 @@ Node: `const harfiyen = require('./js/harfiyen.js'); harfiyen.restore('cok guzel
 
 ## Any app on macOS
 
-    python3 extras/macos/make_quick_action.py ~/Library/Services
+    python3 extras/macos/make_service.py ~/Library/Services
 
-Installs a Quick Action that restores the selected text: "harfiyen: Türkçe harfleri düzelt" in the Services menu. To give it a key: System Settings > Keyboard > Keyboard Shortcuts > Services > Text. It uses the system Python (`/usr/bin/python3`, which comes with the Xcode Command Line Tools) and the package in the folder you downloaded; run the command again if you move the folder.
+Installs a service that restores the selected text: "harfiyen: Türkçe harfleri düzelt" in the Services menu. To give it a key: System Settings > Keyboard > Keyboard Shortcuts > Services > Text. It tries to keep the formatting (font, bold, lists, pictures): only the letters that change are replaced; how much survives depends on the app. Building it needs the Xcode Command Line Tools (`swiftc`); the service carries its own copy of the engine, so run the command again after a new version. There is also an Automator version that returns plain text only and needs no compiling: `extras/macos/make_quick_action.py`.
 
 ## Accuracy
 
