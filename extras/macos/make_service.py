@@ -1,16 +1,21 @@
 #!/usr/bin/env python3
-"""Builds harfiyen.service: a macOS Services menu entry that restores Turkish letters in the selected text of any app
-and keeps the formatting (fonts, bold, lists, pictures).
+"""Builds harfiyen.service: two macOS Services menu entries that restore Turkish letters in the selected text.
 
-    python3 extras/macos/make_service.py <output folder> [--title TEXT] [--name NAME]
+    python3 extras/macos/make_service.py <output folder> [--title TEXT] [--title-anywhere TEXT] [--name NAME]
 
-To use it, build into ~/Library/Services, then give it a key in
-System Settings > Keyboard > Keyboard Shortcuts > Services > Text.
+The first entry gets the selection from the app and keeps the formatting (fonts, bold, lists, pictures); it shows up
+where the app offers its selection to Services. The second is in the Services menu of every app: it copies and pastes
+by keyboard, for apps that offer nothing (WhatsApp, Messages ...), and needs to be switched on once in
+System Settings > Privacy & Security > Accessibility (again after every new build: the permission belongs to the build).
+
+To use it, build into ~/Library/Services, then give the entries a key in
+System Settings > Keyboard > Keyboard Shortcuts > Services (Text / General).
 
 Needs the Swift compiler of the Xcode Command Line Tools (swiftc). The bundle carries its own copy of the two JS files
 of this checkout and does not point back at it: build again after the engine or its data changes. Standard library only.
 """
 import argparse
+import glob
 import os
 import plistlib
 import shutil
@@ -18,12 +23,14 @@ import subprocess
 import sys
 
 TITLE = 'harfiyen: Türkçe harfleri düzelt'
+TITLE_ANYWHERE = 'harfiyen: her uygulamada düzelt (kopyala-yapıştır)'
 
 
 def main(argv):
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument('folder')
-    ap.add_argument('--title', default=TITLE, help='the Services menu entry')
+    ap.add_argument('--title', default=TITLE, help='the Services menu entry that keeps the formatting')
+    ap.add_argument('--title-anywhere', default=TITLE_ANYWHERE, help='the Services menu entry that copies and pastes')
     ap.add_argument('--name', default='harfiyen', help='bundle name; a second copy under another name can be tried beside the first')
     a = ap.parse_args(argv[1:])
     here = os.path.dirname(os.path.abspath(__file__))
@@ -59,12 +66,16 @@ def main(argv):
             'NSPortName': a.name,
             'NSSendTypes': rich + plain,
             'NSReturnTypes': rich + plain,
+        }, {
+            'NSMenuItem': {'default': a.title_anywhere},        # no send or return types: offered everywhere
+            'NSMessage': 'restoreSelection',
+            'NSPortName': a.name,
         }],
     }
     with open(os.path.join(contents, 'Info.plist'), 'wb') as f:
         plistlib.dump(info, f)
     exe = os.path.join(contents, 'MacOS', 'harfiyen')
-    subprocess.run(['swiftc', '-O', os.path.join(here, 'service', 'main.swift'), '-o', exe], check=True)
+    subprocess.run(['swiftc', '-O'] + sorted(glob.glob(os.path.join(here, 'service', '*.swift'))) + ['-o', exe], check=True)
     subprocess.run(['codesign', '--force', '--sign', '-', bundle], check=True)     # ad-hoc: no certificate, no keychain
     print(bundle)
 

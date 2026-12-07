@@ -49,6 +49,8 @@ Node: `const harfiyen = require('./js/harfiyen.js'); harfiyen.restore('cok guzel
 
 Installs a service that restores the selected text: "harfiyen: Türkçe harfleri düzelt" in the Services menu. To give it a key: System Settings > Keyboard > Keyboard Shortcuts > Services > Text. It tries to keep the formatting (font, bold, lists, pictures): only the letters that change are replaced; how much survives depends on the app. Building it needs the Xcode Command Line Tools (`swiftc`); the service carries its own copy of the engine, so run the command again after a new version. There is also an Automator version that returns plain text only and needs no compiling: `extras/macos/make_quick_action.py`.
 
+Some apps (WhatsApp, for one) do not hand their selection to Services, so the first entry does not show up there. For those the same command installs a second entry: "harfiyen: her uygulamada düzelt (kopyala-yapıştır)". It is in the Services menu of every app (key: Keyboard Shortcuts > Services > General); it copies the selection with ⌘C, restores it, pastes with ⌘V and puts the old clipboard contents back. Pressing keys in another app needs a one-time permission: System Settings > Privacy & Security > Accessibility. The permission belongs to the build: it has to be given again after the command is run again.
+
 ## Accuracy
 
 Correctly written text had its Turkish letters stripped and was given to each tool to restore. The test texts were not used for training; settings were chosen on separate development sets. Measured on 7 December 2026, version 0.2.0.

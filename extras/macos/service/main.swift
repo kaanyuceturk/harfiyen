@@ -1,92 +1,37 @@
-// harfiyen.service: a macOS Services menu entry that restores Turkish letters in the selected text of any app
-// and keeps the formatting. The app hands over the selection as rich text (RTFD or RTF) when it has it; only the
-// letters that change are replaced inside that rich text, so fonts, bold, sizes, lists and pictures stay as they were.
-// Plain-text apps get plain text back. The engine is js/harfiyen.js, run in-process with JavaScriptCore: the bundle
-// carries its own copy of the two JS files and needs nothing else (no Python, no path to the checkout).
+// harfiyen.service: two macOS Services menu entries that restore Turkish letters in the selected text.
 //
-// Built by extras/macos/make_service.py. Command line (for tests, no Services involved):
+// 1. "restore": the app hands over the selection as rich text (RTFD or RTF) when it has it; only the letters that
+//    change are replaced inside that rich text, so fonts, bold, sizes, lists and pictures stay as they were.
+//    Plain-text apps get plain text back. Shown only where the app offers its selection to Services.
+// 2. "restoreSelection": takes nothing from the app, so it is in the Services menu of every app; it copies and
+//    pastes by keyboard instead (selection.swift). For apps where the first entry does not show up.
+//
+// Built by extras/macos/make_service.py from the Swift files in this folder. Command line (tests, no Services):
 //     harfiyen --text "cok guzel"            prints the restored text
 //     harfiyen --rtf in.rtf out.rtf          restores an RTF file, keeping its formatting
 import AppKit
-import JavaScriptCore
-
-final class Engine {
-    private let context: JSContext
-    private let restoreFunction: JSValue
-
-    init?(resources: URL) {
-        guard let context = JSContext() else { return nil }
-        self.context = context
-        // JavaScriptCore alone has no atob (browsers and Node do), and the engine unpacks its data with it.
-        let atob: @convention(block) (String) -> String = { s in
-            guard let d = Data(base64Encoded: s, options: .ignoreUnknownCharacters) else { return "" }
-            return String(d.map { Character(UnicodeScalar($0)) })
-        }
-        context.setObject(atob, forKeyedSubscript: "atob" as NSString)
-        for name in ["harfiyen-data.js", "harfiyen.js"] {
-            guard let source = try? String(contentsOf: resources.appendingPathComponent(name), encoding: .utf8) else { return nil }
-            context.evaluateScript(source)
-            if context.exception != nil { return nil }
-        }
-        guard let f = context.objectForKeyedSubscript("harfiyen")?.objectForKeyedSubscript("restore"), !f.isUndefined else { return nil }
-        restoreFunction = f
-    }
-
-    func restore(_ text: String) -> String? {
-        let r = restoreFunction.call(withArguments: [text])
-        if context.exception != nil { context.exception = nil; return nil }
-        return r?.isString == true ? r!.toString() : nil
-    }
-}
-
-/// The same rich text with only the changed letters replaced. nil when the engine failed or changed the length
-/// (it never should: every Turkish letter is one UTF-16 unit, like the letter it replaces).
-func restored(_ rich: NSAttributedString, with engine: Engine) -> NSAttributedString? {
-    let old = rich.string as NSString
-    guard let s = engine.restore(rich.string) else { return nil }
-    let new = s as NSString
-    guard old.length == new.length else { return nil }
-    let out = NSMutableAttributedString(attributedString: rich)
-    for i in 0..<old.length where old.character(at: i) != new.character(at: i) {
-        out.replaceCharacters(in: NSRange(location: i, length: 1), with: new.substring(with: NSRange(location: i, length: 1)))
-    }
-    return out
-}
 
 final class Provider: NSObject {
     let engine: Engine
     var idle: Timer?
     init(engine: Engine) { self.engine = engine }
 
-    // Named in Info.plist (NSMessage = "restore").
+    // Both are named in Info.plist (NSMessage).
     @objc func restore(_ pboard: NSPasteboard, userData: String, error: AutoreleasingUnsafeMutablePointer<NSString>) {
         defer { quitWhenIdle() }
-        // Richest form first. Whatever form came in goes back, with plain text beside it.
-        if let d = pboard.data(forType: .rtfd), let rich = NSAttributedString(rtfd: d, documentAttributes: nil),
-           let r = restored(rich, with: engine),
-           let back = r.rtfd(from: NSRange(location: 0, length: r.length), documentAttributes: [.documentType: NSAttributedString.DocumentType.rtfd]) {
-            pboard.clearContents()
-            pboard.declareTypes([.rtfd, .string], owner: nil)
-            pboard.setData(back, forType: .rtfd)
-            pboard.setString(r.string, forType: .string)
+        if restoreContents(of: pboard, with: engine) == .unreadable { error.pointee = "harfiyen: metin okunamadı" as NSString }
+    }
+
+    @objc func restoreSelection(_ pboard: NSPasteboard, userData: String, error: AutoreleasingUnsafeMutablePointer<NSString>) {
+        quitWhenIdle()
+        guard mayPressKeys(ask: true) else {
+            error.pointee = "harfiyen: Erişilebilirlik izni gerekli (Sistem Ayarları > Gizlilik ve Güvenlik > Erişilebilirlik)" as NSString
             return
         }
-        if let d = pboard.data(forType: .rtf), let rich = NSAttributedString(rtf: d, documentAttributes: nil),
-           let r = restored(rich, with: engine),
-           let back = r.rtf(from: NSRange(location: 0, length: r.length), documentAttributes: [.documentType: NSAttributedString.DocumentType.rtf]) {
-            pboard.clearContents()
-            pboard.declareTypes([.rtf, .string], owner: nil)
-            pboard.setData(back, forType: .rtf)
-            pboard.setString(r.string, forType: .string)
-            return
+        DispatchQueue.main.async {               // after this request is answered: see fixSelection
+            fixSelection(with: self.engine)
+            self.quitWhenIdle()
         }
-        if let s = pboard.string(forType: .string), let r = engine.restore(s) {
-            pboard.clearContents()
-            pboard.declareTypes([.string], owner: nil)
-            pboard.setString(r, forType: .string)
-            return
-        }
-        error.pointee = "harfiyen: metin okunamadı" as NSString
     }
 
     /// The system starts the service when it is asked for; it leaves again after a minute without work.
