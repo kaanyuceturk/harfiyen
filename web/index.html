@@ -19,6 +19,8 @@
   .card { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 12px 14px; display: flex; flex-direction: column; min-height: 260px; }
   .card h2 { font-size: .8rem; text-transform: uppercase; letter-spacing: .06em; color: var(--mute); margin: 0 0 8px; font-weight: 600; }
   textarea { font: inherit; color: inherit; background: transparent; border: 0; outline: 0; resize: vertical; width: 100%; flex: 1; min-height: 200px; }
+  /* Both panes must wrap alike so their lines stay side by side: same font, same width (no padding), and the input grows instead of scrolling. */
+  #in { padding: 0; margin: 0; overflow: hidden; resize: none; white-space: pre-wrap; word-wrap: break-word; }
   #out { white-space: pre-wrap; word-wrap: break-word; flex: 1; min-height: 200px; }
   #out .c { background: var(--chg); border-radius: 3px; }
   #out .u { background: var(--unsbg); border-bottom: 2px dotted var(--uns); border-radius: 3px; cursor: pointer; }
@@ -115,9 +117,14 @@
     picks = keep;
     render();
   }
+  function fit() {                 // the input box grows with its text (it never scrolls inside)
+    inp.style.minHeight = '';
+    if (inp.scrollHeight > inp.clientHeight) inp.style.minHeight = inp.scrollHeight + 'px';
+  }
   var timer = null;
   function later() { clearTimeout(timer); timer = setTimeout(run, 120); }
-  inp.addEventListener('input', later);
+  inp.addEventListener('input', function () { fit(); later(); });
+  window.addEventListener('resize', fit);
   force.addEventListener('change', run);
   words.addEventListener('input', function () { store('harfiyen.words', words.value); later(); });
   out.addEventListener('click', function (e) {
