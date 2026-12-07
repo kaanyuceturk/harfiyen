@@ -10,6 +10,7 @@ Hand-off notes, measurements and open items: NOTES.md (a local working file, kep
 - `spec/vectors.json` — examples both ports must reproduce. `tests/` — test_vectors.py, test_vectors.js, agreement.py.
 - `tools/` — research + build scripts (need the downloaded corpora in a work directory passed as an argument; never hard-code paths).
 - `bench/` — first comparison of existing tools (history).
+- `extras/macos/` — make_quick_action.py builds a macOS Quick Action that restores the selected text in any app (the built bundle holds the checkout's path and lives outside the repo: an outside tie, see NOTES.md).
 
 ## Rules
 - Python and JS must give identical output. After any change to core.py or harfiyen.js: `python3 tests/test_vectors.py`, `node tests/test_vectors.js`, and `python3 -I tests/agreement.py <workdir>` (0 differences).
