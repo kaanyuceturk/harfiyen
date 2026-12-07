@@ -18,5 +18,5 @@ Hand-off notes, measurements and open items: NOTES.md (a local working file, kep
 - Tune on DEV sets only (tools/lab_shipped.py <workdir> dev). The TEST sets are for a final report, not for choosing settings.
 - Nothing private may enter this repo (records, names or messages of real people, material from other projects): no examples, no test data, no word lists. The repo is public.
 - No dependencies in the shipped code (Python stdlib only; JS no packages). Ask before adding any.
-- Publishing (git push, PyPI, npm, GitHub Pages) only with the user's explicit yes.
+- Commit locally after every tested step (user's decision, 2026-12-07). Publishing (git push, PyPI, npm, GitHub Pages) only with the user's explicit yes, each time.
 - Code, comments, commit messages, notes: English. Page text: Turkish. README.md is Turkish and README.en.md is its English twin: change both together (same sections, same numbers).
