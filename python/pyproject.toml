@@ -1,5 +1,5 @@
 [build-system]
-requires = ["setuptools>=61"]
+requires = ["setuptools>=77"]
 build-backend = "setuptools.build_meta"
 
 [project]
@@ -8,9 +8,21 @@ version = "0.2.0"
 description = "Turkish diacritics restoration tool (deasciifier): cok guzel -> çok güzel"
 readme = "README.md"
 requires-python = ">=3.9"
-license = { text = "MIT (code), see NOTICE for the data file" }
+license = "MIT"
+license-files = ["LICENSE", "NOTICE"]
+authors = [{ name = "Kaan Yuceturk" }]
 keywords = ["turkish", "türkçe", "deasciifier", "diacritics", "diacritics restoration", "nlp"]
+classifiers = [
+    "Programming Language :: Python :: 3",
+    "Operating System :: OS Independent",
+    "Natural Language :: Turkish",
+    "Topic :: Text Processing :: Linguistic",
+]
 dependencies = []
+
+[project.urls]
+Homepage = "https://github.com/kaanyuceturk/harfiyen"
+"Try it in the browser" = "https://kaanyuceturk.github.io/harfiyen/"
 
 [project.scripts]
 harfiyen = "harfiyen.__main__:main"
