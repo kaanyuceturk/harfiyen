@@ -1,0 +1,103 @@
+# harfiyen
+
+**Turkish diacritics restoration tool** · [Türkçe](README.md)
+
+Puts the letters ç, ğ, ı, ö, ş, ü back into Turkish text that was typed on an English keyboard (a "deasciifier"):
+
+    Cok guzel bir gun gecirdik, Istanbul'da hava sicakti.
+    Çok güzel bir gün geçirdik, İstanbul'da hava sıcaktı.
+
+Pure Python and pure JavaScript with identical output, no dependencies, 3 MB of data, runs offline and in the browser.
+
+## What it does
+
+- Decides by looking at the sentence: `Dedem gecen yil oldu` → **öldü** ("my grandfather died last year"), `Cok iyi oldu` → **oldu** ("it went very well"); `Su kitabi ver` → **Şu** ("that book"), `su icmek` → **su** ("to drink water").
+- Leaves a sentence that already has Turkish letters alone; it only repairs spellings that cannot be right (`Çatı onarımı için usta cagrildi` → *çağrıldı*).
+- Marks the words it is unsure about and gives the other spelling. Single-letter initials are marked too (`Ahmet S.` may be *Ş.*).
+- Looks at each sentence on its own: a decision in one sentence is not influenced by the sentence next to it.
+- Leaves web addresses, e-mail addresses, abbreviations (SGK, m.m.o), English sentences and unknown upper-case codes as typed.
+- Personal dictionary: words that must always come out the same way for you (names).
+- Nothing to install, no network access, no dependencies.
+
+## Try it
+
+In the browser: **https://kaanyuceturk.github.io/harfiyen/** (the page is in Turkish; what you type never leaves the page, everything runs in your browser). From a download: double-click `web/index.html`. Type in the left box, the restored text appears on the right. Green = changed word, yellow = unsure word; click a yellow word to switch to the other spelling.
+
+## Python
+
+    import sys; sys.path.insert(0, "python")      # not on PyPI yet
+    from harfiyen import restore, analyze
+
+    restore("yonetim kurulu uyeleri soyle dedi")   # 'yönetim kurulu üyeleri şöyle dedi'
+    text, words = analyze("Dedem gecen yil oldu.")
+    # words: [{'start':…, 'end':…, 'original':'oldu', 'restored':'öldü', 'unsure':True, 'alternatives':['oldu']}, …]
+
+Command line (from the `python/` folder): `python3 -m harfiyen "cok guzel"` · `--mark` puts a ? after each unsure word ·
+`--force` also restores sentences that already have Turkish letters · `--words file.txt` personal dictionary.
+
+## JavaScript
+
+    <script src="js/harfiyen-data.js"></script>
+    <script src="js/harfiyen.js"></script>
+    <script> harfiyen.restore("cok guzel"); </script>
+
+Node: `const harfiyen = require('./js/harfiyen.js'); harfiyen.restore('cok guzel')` · command line: `node js/cli.js "cok guzel"`.
+
+## Accuracy
+
+Correctly written text had its Turkish letters stripped and was given to each tool to restore. The test texts were not used for training; settings were chosen on separate development sets. Measured on 7 December 2026, version 0.2.0.
+
+| | Academic (UD, 2,079 sentences) | Everyday (Tatoeba, 20,000) | News 2024 (20,000) |
+|---|---|---|---|
+| **Words correct** | | | |
+| harfiyen 0.2.0 | **99.36%** | **99.76%** | **99.68%** |
+| harfiyen 0.1.0 | 99.19% | 99.68% | 99.57% |
+| Yüret's table (2010) | 98.53% | 99.09% | 98.78% |
+| turkce-kit 0.2.1 | 98.40% | 98.90% | 98.61% |
+| **Whole sentence correct** | | | |
+| harfiyen 0.2.0 | **94.9%** | **98.8%** | **95.9%** |
+| harfiyen 0.1.0 | 93.5% | 98.4% | 94.6% |
+| Yüret's table (2010) | 88.8% | 95.6% | 85.5% |
+| turkce-kit 0.2.1 | 87.6% | 94.6% | 83.6% |
+| **Words changed in text that was already correct** | | | |
+| harfiyen 0.2.0 | **0.03%** | **0.03%** | **0.01%** |
+| harfiyen 0.1.0 | 0.04% | 0.04% | 0.01% |
+| Yüret's table (2010) | 1.47% | 0.91% | 1.22% |
+| turkce-kit 0.2.1 | 0.32% | 0.33% | 0.21% |
+
+harfiyen 0.2.0 marks 1.4–3.7% of the words as unsure (news 1.4% · everyday 1.6% · academic 3.7%); among the words it does not mark, the error rate is 0.05–0.17% (everyday 0.05% · news 0.09% · academic 0.17%). For 0.1.0 these were 2.0–4.9% and 0.07–0.17%.
+
+Limits: the method cannot be right every time. In a sentence like "Dedem oldu / öldü" the information is simply not in the typed text; names and foreign words are guesses. Tatoeba training and test sentences can resemble each other, so that column may be a little optimistic. The test sets were used twice (one measurement each for 0.1.0 and 0.2.0); both times the settings were chosen on the development sets only. Some of the remaining "errors" are spelling mistakes in the test text itself (the tool writes the right form, the text has the wrong one).
+
+## How it works
+
+1. **Dictionary**: a word list drawn from 136 million words of text (news, encyclopedia, web, everyday sentences). A word with only one correct spelling is restored directly.
+2. **Context**: for the ~7,500 words with more than one correct spelling (oldu/öldü, su/şu, on/ön, the suffixes -in/-ın …) a small statistical model decides, looking at the neighbouring words in the same sentence and how they begin (their stems), vowel harmony, numbers and abbreviations.
+3. **Pattern table**: words that are not in the dictionary are restored with Deniz Yüret's table of letter patterns.
+4. **Confidence**: words the model is undecided about, and words not in the dictionary, are marked.
+
+The Python and JavaScript versions read the same data file and give exactly the same result on 30,000 generated inputs (`tests/agreement.py`).
+
+## Release notes
+
+**0.2.0** (7 December 2026) — about a quarter fewer errors; the data file stays under 3 MB.
+- Three times the training text (44 → 136 million words); words decided by context 3,300 → 7,500.
+- New context information: the first four letters of the neighbouring word ("işe git-", "su iç-"); everyday sentences weigh more in training.
+- Fix: in text with several sentences, a decision is no longer influenced by the first word of the next sentence.
+- Initials (`S.`) are marked as unsure.
+- The data file is stored more compactly (not compatible with the 0.1.0 data file; update code and data together).
+
+**0.1.0** (7 December 2026) — first version.
+
+## Development
+
+    python3 tests/test_vectors.py
+    node tests/test_vectors.js
+
+To rebuild the data file and to measure: see `tools/` and `bench/README.md`.
+
+## Licence and credits
+
+Code: MIT. The pattern table in the data file is by Deniz Yüret (MIT); the word statistics were computed from Leipzig Corpora Collection and Tatoeba texts. Details: `NOTICE`.
+
+Earlier work in this field: Gökhan Tür's deasciifier, Deniz Yüret's Emacs turkish-mode, Emre Sevinç's Python port, turkce-kit.

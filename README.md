@@ -1,14 +1,11 @@
 # harfiyen
 
-**Türkçe karakter düzeltici · Turkish diacritics restoration tool**
+**Türkçe karakter düzeltici · Turkish diacritics restoration tool** · [English](README.en.md)
 
 İngilizce klavyeyle yazılmış Türkçe metne ç, ğ, ı, ö, ş, ü harflerini geri koyar:
 
     Cok guzel bir gun gecirdik, Istanbul'da hava sicakti.
     Çok güzel bir gün geçirdik, İstanbul'da hava sıcaktı.
-
-*English: harfiyen restores Turkish diacritics in text typed without them ("deasciifier"). Pure Python and pure
-JavaScript with identical output, no dependencies, 3 MB of data, runs offline and in the browser. Docs below are in Turkish.*
 
 ## Ne yapar
 

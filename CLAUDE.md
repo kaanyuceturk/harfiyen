@@ -19,4 +19,4 @@ Hand-off notes, measurements and open items: NOTES.md (a local working file, kep
 - Nothing private may enter this repo (records, names or messages of real people, material from other projects): no examples, no test data, no word lists. The repo is public.
 - No dependencies in the shipped code (Python stdlib only; JS no packages). Ask before adding any.
 - Publishing (git push, PyPI, npm, GitHub Pages) only with the user's explicit yes.
-- Code, comments, commit messages, notes: English. Page text and README for users: Turkish.
+- Code, comments, commit messages, notes: English. Page text: Turkish. README.md is Turkish and README.en.md is its English twin: change both together (same sections, same numbers).
