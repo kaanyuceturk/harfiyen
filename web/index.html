@@ -232,18 +232,20 @@
     if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); items[(at + (e.key === 'ArrowDown' ? 1 : items.length - 1)) % items.length].focus(); }
   });
   document.addEventListener('keydown', function (e) {
-    if (e.key === 'Escape' && menuFor !== null) { var s = wordSpan(menuFor); closeMenu(); if (s) s.focus(); }
-    /* Tab among the words is handled here, not left to the browser: from a word (also one just changed, or its open list) it goes to the
-       next unsure word; after the last one to "Kopyala", before the first one back to the input box. Elsewhere on the page Tab is the browser's. */
+    if (e.key === 'Escape') { if (menuFor !== null) { var s = wordSpan(menuFor); closeMenu(); if (s) s.focus(); } else armed = false; }
+    /* Tab among the words is handled here, not left to the browser. It goes round in a ring: unsure word, next unsure word, ..., "Kopyala",
+       first unsure word again (Shift+Tab: the other way). It starts from a word, also one just changed, or from its open list. Elsewhere on
+       the page Tab is the browser's; Escape, a click elsewhere or typing ends the ring, so the rest of the page stays reachable by keyboard. */
     if (e.key !== 'Tab' || e.altKey || e.ctrlKey || e.metaKey) return;
-    var a = document.activeElement, from = spans.indexOf(a);
+    var a = document.activeElement, n = spans.length, from = spans.indexOf(a), atCopy = armed && a === $('copy');
     if (menuFor !== null && menu.contains(a)) from = menuFor;
     else if (from < 0 && armed && (!a || a === document.body)) from = walkAt;
-    if (from < 0) return;
-    var dir = e.shiftKey ? -1 : 1, to = from + dir;
-    while (to >= 0 && to < spans.length && !unsureAt(to)) to += dir;
+    if (from < 0 && !atCopy) return;
+    var dir = e.shiftKey ? -1 : 1, to = atCopy ? (dir > 0 ? 0 : n - 1) : from + dir;
+    while (to >= 0 && to < n && !unsureAt(to)) to += dir;
+    if (atCopy && (to < 0 || to >= n)) return;   // no unsure word left: nothing to go round
     e.preventDefault(); closeMenu();
-    if (to >= 0 && to < spans.length) visit(to); else { armed = false; (e.shiftKey ? inp : $('copy')).focus(); }
+    if (to >= 0 && to < n) visit(to); else { armed = true; $('copy').focus(); }
   });
   // a touch or click anywhere else closes the list (pointerdown: iOS sends no click for taps on plain text)
   document.addEventListener(window.PointerEvent ? 'pointerdown' : 'mousedown', function (e) {

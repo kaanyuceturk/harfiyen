@@ -19,7 +19,7 @@
 
 ## Denemek
 
-Tarayıcıda: **https://kaanyuceturk.github.io/harfiyen/** (yazdıklarınız sayfadan dışarı gönderilmez; her şey tarayıcıda çalışır). İndirdiyseniz `web/index.html` dosyasını çift tıklayın. Sol kutuya yazın, sağda düzeltilmiş hali çıkar. Sarı kelimeye dokununca diğer seçeneğe geçer; ikiden fazla yazılışı olan kelimede (▾ işaretli) seçenek listesi açılır. Alttaki "… kelimeden emin değilim" sayacına her basışta sıradaki sarı kelimeye gidilir; Tab tuşu da sarı kelimeler arasında dolaşır, sonuncudan sonra "Kopyala" düğmesine geçer.
+Tarayıcıda: **https://kaanyuceturk.github.io/harfiyen/** (yazdıklarınız sayfadan dışarı gönderilmez; her şey tarayıcıda çalışır). İndirdiyseniz `web/index.html` dosyasını çift tıklayın. Sol kutuya yazın, sağda düzeltilmiş hali çıkar. Sarı kelimeye dokununca diğer seçeneğe geçer; ikiden fazla yazılışı olan kelimede (▾ işaretli) seçenek listesi açılır. Alttaki "… kelimeden emin değilim" sayacına her basışta sıradaki sarı kelimeye gidilir; Tab tuşu da sarı kelimeler arasında dolaşır, sonuncudan sonra "Kopyala" düğmesine, oradan yine ilk sarı kelimeye geçer.
 
 ## Python
 
