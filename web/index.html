@@ -209,7 +209,7 @@
   function closeMenu() { menuFor = null; menu.hidden = true; menu.textContent = ''; }
   function closeAlways() { clearTimeout(alwaysTimer); alwaysFor = null; always.hidden = true; }
   function offer(i) {              // after a choice: the tag under the word; it goes away by itself, on a click elsewhere, on Escape or Tab
-    var r = spans[i].getBoundingClientRect(), vw = document.documentElement.clientWidth;
+    var r = spans[i].getBoundingClientRect(), vw = Math.min(document.documentElement.clientWidth, out.getBoundingClientRect().right);   // stay inside the text column
     clearTimeout(alwaysTimer);
     alwaysFor = spans[i].textContent;
     always.textContent = 'hep böyle yaz'; always.disabled = false;
