@@ -22,7 +22,7 @@ JavaScript with identical output, no dependencies, 3 MB of data, runs offline an
 
 ## Denemek
 
-`web/index.html` dosyasını çift tıklayın. Sol kutuya yazın, sağda düzeltilmiş hali çıkar. Sarı kelimeye dokununca diğer seçeneğe geçer.
+Tarayıcıda: **https://kaanyuceturk.github.io/harfiyen/** (yazdıklarınız sayfadan dışarı gönderilmez; her şey tarayıcıda çalışır). İndirdiyseniz `web/index.html` dosyasını çift tıklayın. Sol kutuya yazın, sağda düzeltilmiş hali çıkar. Sarı kelimeye dokununca diğer seçeneğe geçer.
 
 ## Python
 
