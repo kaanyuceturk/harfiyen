@@ -25,6 +25,18 @@
   #out .c { background: var(--chg); border-radius: 3px; }
   #out .u { background: var(--unsbg); border-bottom: 2px dotted var(--uns); border-radius: 3px; cursor: pointer; }
   #out .c[data-i] { cursor: pointer; }
+  #out [data-i]:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+  /* Words with three or more spellings open a list. Their mark is placed outside the text flow: it must not change how the pane wraps. */
+  #out .m { position: relative; }
+  #out .m::after { content: "▾"; position: absolute; right: -.28em; top: -.6em; font-size: .85em; line-height: 1; color: var(--accent); pointer-events: none; }
+  #out .u.m::after { color: var(--uns); }
+  /* The list is the word itself opened upwards: same font, same line height, the current spelling exactly on top of the word in the text. */
+  #menu { position: absolute; z-index: 10; margin: 0; padding: 0; overflow: hidden; background: var(--card); border: 1px solid var(--mute); border-radius: 6px; box-shadow: 0 3px 12px rgba(0,0,0,.22); }
+  #menu[hidden] { display: none; }
+  #menu button { display: block; width: 100%; margin: 0; padding: 0 6px; border: 0; border-radius: 0; background: transparent; text-align: left; white-space: nowrap; }
+  #menu button:hover, #menu button:focus-visible { background: var(--line); outline: 0; }
+  #menu .c { background: var(--chg); border-radius: 3px; }
+  #menu .u { background: var(--unsbg); border-bottom: 2px dotted var(--uns); border-radius: 3px; }
   .bar { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin: 14px 0 6px; }
   button { font: inherit; border: 1px solid var(--line); background: var(--card); color: var(--ink); border-radius: 9px; padding: 7px 16px; cursor: pointer; }
   button.primary { background: var(--accent); border-color: var(--accent); color: #fff; font-weight: 600; }
@@ -56,13 +68,14 @@
     <span id="stat"></span>
   </div>
   <p class="sub legend"><span style="background:var(--chg)">yeşil</span> değiştirilen kelime ·
-     <span style="background:var(--unsbg);border-bottom:2px dotted var(--uns)">sarı</span> emin olunamayan kelime — dokununca diğer seçeneğe geçer.</p>
+     <span style="background:var(--unsbg);border-bottom:2px dotted var(--uns)">sarı</span> emin olunamayan kelime — dokununca diğer seçeneğe geçer; <b>▾</b> işaretli kelimede seçenek listesi açılır.</p>
   <details id="dict">
     <summary>Kişisel sözlük</summary>
     <p>Her satıra bir kelime yazın (özel isimler, sizin için hep aynı yazılması gereken kelimeler). Örnek: <b>Işık</b>, <b>Çağrı</b>, <b>su</b>. Bu kelimeler hep yazdığınız gibi çıkar. Liste yalnızca bu tarayıcıda saklanır.</p>
     <textarea id="words" spellcheck="false"></textarea>
   </details>
   <div id="err"></div>
+  <div id="menu" role="menu" aria-label="Diğer yazılışlar" hidden></div>
   <footer>Yazdıklarınız bu sayfadan dışarı gönderilmez; her şey tarayıcınızda çalışır. Yöntem yüzde yüz doğru değildir: sarı kelimelere göz atın. <span id="ver"></span></footer>
 </main>
 <script src="../js/harfiyen-data.js"></script>
@@ -72,6 +85,7 @@
   'use strict';
   var $ = function (id) { return document.getElementById(id); };
   var inp = $('in'), out = $('out'), stat = $('stat'), words = $('words'), force = $('force');
+  var menu = $('menu'), menuFor = null;   // menuFor: index (in last.words) of the word whose list is open
   var engine, last = { text: '', words: [] }, picks = {};   // picks: "start:original" -> index into choices
   try { engine = new harfiyen.Harfiyen(); $('ver').textContent = 'harfiyen ' + engine.version; }
   catch (e) { $('err').textContent = 'Yüklenemedi: ' + e.message; return; }
@@ -92,6 +106,7 @@
     return res + t.slice(pos);
   }
   function render() {
+    closeMenu();
     out.textContent = '';
     var t = last.text, pos = 0, changed = 0, unsure = 0;
     last.words.forEach(function (w, i) {
@@ -100,7 +115,11 @@
       var s = document.createElement('span');
       s.textContent = ch[p];
       s.className = (w.unsure && !p) ? 'u' : 'c';
-      if (ch.length > 1) { s.setAttribute('data-i', i); s.title = 'Diğer seçenek: ' + ch[(p + 1) % ch.length]; }
+      if (ch.length > 1) {
+        s.setAttribute('data-i', i); s.setAttribute('role', 'button'); s.tabIndex = 0;
+        if (ch.length > 2) { s.className += ' m'; s.setAttribute('aria-haspopup', 'menu'); s.title = ch.length + ' seçenek: ' + ch.join(', '); }
+        else s.title = 'Diğer seçenek: ' + ch[(p + 1) % ch.length];
+      }
       if (w.unsure && !p) unsure++;
       if (ch[p] !== w.original) changed++;
       out.appendChild(s); pos = w.end;
@@ -124,15 +143,68 @@
   var timer = null;
   function later() { clearTimeout(timer); timer = setTimeout(run, 120); }
   inp.addEventListener('input', function () { fit(); later(); });
-  window.addEventListener('resize', fit);
+  window.addEventListener('resize', function () { closeMenu(); fit(); });
   force.addEventListener('change', run);
   words.addEventListener('input', function () { store('harfiyen.words', words.value); later(); });
-  out.addEventListener('click', function (e) {
-    var i = e.target.getAttribute && e.target.getAttribute('data-i');
-    if (i === null || i === undefined) return;
-    var w = last.words[+i], k = w.start + ':' + w.original;
-    picks[k] = ((picks[k] || 0) + 1) % choices(w).length;
+  function wordSpan(i) { return out.querySelector('[data-i="' + i + '"]'); }
+  function closeMenu() { menuFor = null; menu.hidden = true; menu.textContent = ''; }
+  function openMenu(span, i) {     // the current spelling lies exactly on the word, the others are stacked above it (below, when there is no room above)
+    var w = last.words[i], ch = choices(w), p = picks[w.start + ':' + w.original] || 0;
+    var lh = parseFloat(getComputedStyle(out).lineHeight), r = span.getBoundingClientRect();
+    var mid = r.top + (r.height - parseFloat(getComputedStyle(span).borderBottomWidth)) / 2;   // middle of the word's line
+    var rest = [], n;
+    for (n = 0; n < ch.length; n++) if (n !== p) rest.push(n);
+    var up = mid - lh / 2 - rest.length * lh - 1 >= 0;
+    var order = up ? rest.reverse().concat([p]) : [p].concat(rest);   // the likeliest other spelling is next to the word
+    menu.textContent = '';
+    order.forEach(function (n) {
+      var b = document.createElement('button'), t = document.createElement('span');
+      b.type = 'button'; b.setAttribute('role', 'menuitemradio'); b.setAttribute('aria-checked', n === p ? 'true' : 'false'); b.setAttribute('data-n', n);
+      b.style.height = lh + 'px';
+      t.textContent = ch[n]; if (n === p) t.className = span.className.replace(' m', '');
+      b.appendChild(t); menu.appendChild(b);
+    });
+    menu.hidden = false; menuFor = i;
+    var vw = document.documentElement.clientWidth;
+    var left = Math.max(0, Math.min(r.left - 7, vw - menu.offsetWidth));   // 7 = border + item padding: the text columns coincide
+    var top = mid - lh / 2 - 1 - (up ? rest.length * lh : 0);
+    menu.style.left = (left + window.pageXOffset) + 'px';
+    menu.style.top = (top + window.pageYOffset) + 'px';
+    menu.querySelector('[aria-checked="true"]').focus();
+  }
+  function act(span) {             // two spellings: switch; more: open (or close) the list
+    var i = +span.getAttribute('data-i'), w = last.words[i], k = w.start + ':' + w.original, n = choices(w).length;
+    if (n > 2) { var same = menuFor === i; closeMenu(); if (!same) openMenu(span, i); return; }
+    picks[k] = ((picks[k] || 0) + 1) % n;
+    var focused = document.activeElement === span;
     render();
+    if (focused && wordSpan(i)) wordSpan(i).focus();
+  }
+  function wordOf(e) { var t = e.target; return t && t.getAttribute && t.getAttribute('data-i') !== null ? t : null; }
+  out.addEventListener('click', function (e) { var s = wordOf(e); if (s) act(s); });
+  out.addEventListener('keydown', function (e) {
+    var s = wordOf(e);
+    if (s && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); act(s); }
+  });
+  menu.addEventListener('click', function (e) {
+    var b = e.target; while (b && b !== menu && b.tagName !== 'BUTTON') b = b.parentNode;
+    if (!b || b === menu || menuFor === null) return;
+    var i = menuFor, w = last.words[i], k = w.start + ':' + w.original, n = +b.getAttribute('data-n');
+    if (n) picks[k] = n; else delete picks[k];
+    render();
+    if (wordSpan(i)) wordSpan(i).focus();
+  });
+  menu.addEventListener('keydown', function (e) {
+    var items = menu.children, at = Array.prototype.indexOf.call(items, document.activeElement);
+    if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); items[(at + (e.key === 'ArrowDown' ? 1 : items.length - 1)) % items.length].focus(); }
+    else if (e.key === 'Tab') closeMenu();
+  });
+  document.addEventListener('keydown', function (e) {
+    if (e.key === 'Escape' && menuFor !== null) { var s = wordSpan(menuFor); closeMenu(); if (s) s.focus(); }
+  });
+  // a touch or click anywhere else closes the list (pointerdown: iOS sends no click for taps on plain text)
+  document.addEventListener(window.PointerEvent ? 'pointerdown' : 'mousedown', function (e) {
+    if (menuFor !== null && !menu.contains(e.target) && !wordOf(e)) closeMenu();
   });
   $('copy').addEventListener('click', function () {
     var t = current(), b = $('copy');

@@ -21,7 +21,7 @@ Pure Python and pure JavaScript with identical output, no dependencies, 3 MB of 
 
 ## Try it
 
-In the browser: **https://kaanyuceturk.github.io/harfiyen/** (the page is in Turkish; what you type never leaves the page, everything runs in your browser). From a download: double-click `web/index.html`. Type in the left box, the restored text appears on the right. Green = changed word, yellow = unsure word; click a yellow word to switch to the other spelling.
+In the browser: **https://kaanyuceturk.github.io/harfiyen/** (the page is in Turkish; what you type never leaves the page, everything runs in your browser). From a download: double-click `web/index.html`. Type in the left box, the restored text appears on the right. Green = changed word, yellow = unsure word; click a yellow word to switch to the other spelling; a word with more than two spellings (marked ▾) opens a list to pick from.
 
 ## Python
 

@@ -19,7 +19,7 @@
 
 ## Denemek
 
-Tarayıcıda: **https://kaanyuceturk.github.io/harfiyen/** (yazdıklarınız sayfadan dışarı gönderilmez; her şey tarayıcıda çalışır). İndirdiyseniz `web/index.html` dosyasını çift tıklayın. Sol kutuya yazın, sağda düzeltilmiş hali çıkar. Sarı kelimeye dokununca diğer seçeneğe geçer.
+Tarayıcıda: **https://kaanyuceturk.github.io/harfiyen/** (yazdıklarınız sayfadan dışarı gönderilmez; her şey tarayıcıda çalışır). İndirdiyseniz `web/index.html` dosyasını çift tıklayın. Sol kutuya yazın, sağda düzeltilmiş hali çıkar. Sarı kelimeye dokununca diğer seçeneğe geçer; ikiden fazla yazılışı olan kelimede (▾ işaretli) seçenek listesi açılır.
 
 ## Python
 
