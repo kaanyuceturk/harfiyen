@@ -42,6 +42,11 @@
   #menu button:hover, #menu button:focus-visible { background: var(--line); outline: 0; }
   #menu .c { background: var(--chg); border-radius: 3px; }
   #menu .u { background: var(--unsbg); border-bottom: 2px dotted var(--uns); border-radius: 3px; }
+  /* After a spelling was chosen, a small tag hangs under the word for a few seconds: one press puts that spelling into the personal dictionary. */
+  #always { position: absolute; z-index: 9; margin: 0; padding: 0 7px; font-size: .8rem; line-height: 1.5; color: var(--mute); background: var(--card); border: 1px solid var(--mute); border-radius: 6px; box-shadow: 0 3px 12px rgba(0,0,0,.22); white-space: nowrap; }
+  #always[hidden] { display: none; }
+  #always:hover, #always:focus-visible { color: var(--ink); }
+  #always:disabled { cursor: default; color: var(--accent); }
   .bar { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin: 14px 0 6px; }
   button { font: inherit; border: 1px solid var(--line); background: var(--card); color: var(--ink); border-radius: 9px; padding: 7px 16px; cursor: pointer; }
   button.primary { background: var(--accent); border-color: var(--accent); color: #fff; font-weight: 600; }
@@ -81,11 +86,12 @@
      <span style="background:var(--unsbg);border-bottom:2px dotted var(--uns)">sarı</span> emin olunamayan kelime — dokununca diğer seçeneğe geçer; <b>▾</b> işaretli kelimede seçenek listesi açılır.</p>
   <details id="dict">
     <summary>Kişisel sözlük</summary>
-    <p>Her satıra bir kelime yazın (özel isimler, sizin için hep aynı yazılması gereken kelimeler). Örnek: <b>Işık</b>, <b>Çağrı</b>, <b>su</b>. Bu kelimeler hep yazdığınız gibi çıkar. Liste bu tarayıcıda saklanır: tarayıcıyı kapatınca silinmez, ama başka cihazda ya da başka tarayıcıda görünmez; tarayıcı verilerini temizlerseniz silinir. Uzun bir listeniz varsa bir kopyasını ayrıca saklayın.</p>
+    <p>Her satıra bir kelime yazın (özel isimler, sizin için hep aynı yazılması gereken kelimeler). Örnek: <b>Işık</b>, <b>Çağrı</b>, <b>su</b>. Bu kelimeler hep yazdığınız gibi çıkar. Liste bu tarayıcıda saklanır: tarayıcıyı kapatınca silinmez, ama başka cihazda ya da başka tarayıcıda görünmez; tarayıcı verilerini temizlerseniz silinir. Uzun bir listeniz varsa bir kopyasını ayrıca saklayın. Düzeltilmiş metinde bir yazılışı seçtikten sonra kelimenin altında beliren <b>hep böyle yaz</b> etiketi de kelimeyi bu listeye ekler.</p>
     <textarea id="words" spellcheck="false"></textarea>
   </details>
   <div id="err"></div>
   <div id="menu" role="menu" aria-label="Diğer yazılışlar" hidden></div>
+  <button type="button" id="always" hidden></button>
   <footer>Yazdıklarınız bu sayfadan dışarı gönderilmez; her şey tarayıcınızda çalışır. Yöntem yüzde yüz doğru değildir: sarı kelimelere göz atın. <span id="ver"></span></footer>
 </main>
 <script src="../js/harfiyen-data.js"></script>
@@ -100,6 +106,7 @@
   var armed = false;                      // true while the user is going through the words (Tab then goes on from walkAt even if the focus got lost)
   var engine, last = { text: '', words: [] }, picks = {};   // picks: "start:original" -> index into choices
   var seen = {};                          // same keys: unsure words the user has been to (walked to, focused or clicked)
+  var always = $('always'), alwaysFor = null, alwaysTimer = null;   // alwaysFor: the spelling the "hep böyle yaz" tag offers to keep
   try { engine = new harfiyen.Harfiyen(); $('ver').textContent = 'harfiyen ' + engine.version; }
   catch (e) { $('err').textContent = 'Yüklenemedi: ' + e.message; return; }
   function store(k, v) { try { if (v === undefined) return localStorage.getItem(k); localStorage.setItem(k, v); } catch (e) { return null; } }
@@ -119,7 +126,7 @@
     return res + t.slice(pos);
   }
   function render() {
-    closeMenu();
+    closeMenu(); closeAlways();
     out.textContent = ''; spans = [];
     var t = last.text, pos = 0, changed = 0;
     last.words.forEach(function (w, i) {
@@ -176,13 +183,13 @@
   var timer = null;
   function later() { clearTimeout(timer); timer = setTimeout(run, 120); }
   inp.addEventListener('input', function () { fit(); later(); });
-  window.addEventListener('resize', function () { closeMenu(); fit(); });
+  window.addEventListener('resize', function () { closeMenu(); closeAlways(); fit(); });
   force.addEventListener('change', run);
   words.addEventListener('input', function () { store('harfiyen.words', words.value); later(); });
   function wordSpan(i) { return spans[i]; }
   function unsureAt(i) { return spans[i].className.split(' ').indexOf('u') >= 0; }
   function visit(i) {              // put the focus and the mark on a word; scroll only when it is out of view
-    closeMenu();
+    closeMenu(); closeAlways();
     var s = spans[i], r = s.getBoundingClientRect(), bar = $('walk').parentNode.parentNode;
     var floor = getComputedStyle(bar).position === 'sticky' ? Math.min(window.innerHeight, bar.getBoundingClientRect().top) : window.innerHeight;
     walkAt = i; armed = true;
@@ -200,7 +207,29 @@
   out.addEventListener('focusout', function (e) { if (e.target.classList) e.target.classList.remove('hit'); });
   out.addEventListener('focusin', function (e) { var i = spans.indexOf(e.target); if (i >= 0) look(i); });
   function closeMenu() { menuFor = null; menu.hidden = true; menu.textContent = ''; }
+  function closeAlways() { clearTimeout(alwaysTimer); alwaysFor = null; always.hidden = true; }
+  function offer(i) {              // after a choice: the tag under the word; it goes away by itself, on a click elsewhere, on Escape or Tab
+    var r = spans[i].getBoundingClientRect(), vw = document.documentElement.clientWidth;
+    clearTimeout(alwaysTimer);
+    alwaysFor = spans[i].textContent;
+    always.textContent = 'hep böyle yaz'; always.disabled = false;
+    always.title = '"' + alwaysFor + '" kişisel sözlüğe eklenir; bu kelime hep böyle yazılır';
+    always.hidden = false;
+    always.style.left = (Math.max(0, Math.min(r.left - 8, vw - always.offsetWidth)) + window.pageXOffset) + 'px';
+    always.style.top = (r.bottom + 3 + window.pageYOffset) + 'px';
+    alwaysTimer = setTimeout(closeAlways, 8000);
+  }
+  always.addEventListener('click', function () {
+    if (alwaysFor === null) return;
+    var list = words.value.split(/\n/).map(function (s) { return s.trim(); }).filter(function (s) { return s; });
+    list.push(alwaysFor);
+    words.value = list.join('\n'); store('harfiyen.words', words.value);
+    run();                         // every occurrence of the word now comes out this way (and the tag is closed)
+    always.textContent = 'sözlüğe eklendi ✓'; always.disabled = true; always.hidden = false;
+    alwaysTimer = setTimeout(closeAlways, 1600);
+  });
   function openMenu(span, i) {     // the current spelling lies exactly on the word, the others are stacked above it (below, when there is no room above)
+    closeAlways();
     var w = last.words[i], ch = choices(w), p = picks[w.start + ':' + w.original] || 0;
     var lh = parseFloat(getComputedStyle(out).lineHeight), r = span.getBoundingClientRect();
     var mid = r.top + (r.height - parseFloat(getComputedStyle(span).borderBottomWidth)) / 2;   // middle of the word's line
@@ -231,6 +260,7 @@
     picks[k] = ((picks[k] || 0) + 1) % n;
     render();
     wordSpan(i).focus({ preventScroll: true });   // the span was rebuilt: keep the place, so Tab goes on from here
+    offer(i);
   }
   function wordOf(e) { var t = e.target; return t && t.getAttribute && t.getAttribute('data-i') !== null ? t : null; }
   out.addEventListener('click', function (e) { var s = wordOf(e); if (s) act(s); });
@@ -246,12 +276,14 @@
     render();
     walkAt = i; armed = true;
     wordSpan(i).focus({ preventScroll: true });
+    offer(i);
   });
   menu.addEventListener('keydown', function (e) {
     var items = menu.children, at = Array.prototype.indexOf.call(items, document.activeElement);
     if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); items[(at + (e.key === 'ArrowDown' ? 1 : items.length - 1)) % items.length].focus(); }
   });
   document.addEventListener('keydown', function (e) {
+    if (e.key === 'Escape' || e.key === 'Tab') closeAlways();
     if (e.key === 'Escape') { if (menuFor !== null) { var s = wordSpan(menuFor); closeMenu(); if (s) s.focus(); } else armed = false; }
     /* Tab among the words is handled here, not left to the browser. It goes round in a ring: unsure word, next unsure word, ..., "Kopyala",
        first unsure word again (Shift+Tab: the other way). It starts from a word, also one just changed, or from its open list. Elsewhere on
@@ -271,6 +303,7 @@
   document.addEventListener(window.PointerEvent ? 'pointerdown' : 'mousedown', function (e) {
     if (menuFor !== null && !menu.contains(e.target) && !wordOf(e)) closeMenu();
     if (!out.contains(e.target) && !menu.contains(e.target) && e.target !== $('walk')) armed = false;
+    if (e.target !== always) closeAlways();
   });
   $('copy').addEventListener('click', function () {
     var t = current(), b = $('copy');
