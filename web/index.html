@@ -24,6 +24,7 @@
   #out { white-space: pre-wrap; word-wrap: break-word; flex: 1; min-height: 200px; }
   #out .c { background: var(--chg); border-radius: 3px; }
   #out .u { background: var(--unsbg); border-bottom: 2px dotted var(--uns); border-radius: 3px; cursor: pointer; }
+  #out .u.s { background: transparent; }   /* an unsure word the user has already been to: only the dotted line stays */
   #out .c[data-i] { cursor: pointer; }
   #out span:focus { outline: 0; }
   #out span:focus-visible, #out span.hit { outline: 2px solid var(--accent); outline-offset: 1px; }   /* span.hit: must outweigh the :focus rule above */
@@ -74,7 +75,7 @@
     <button class="primary" id="copy">Kopyala</button>
     <button id="clear">Temizle</button>
     <label class="chk"><input type="checkbox" id="force"> Türkçe harfli cümleleri de düzelt</label>
-    <span id="stat"><span id="done"></span><button type="button" id="walk" title="Sıradaki emin olunamayan kelimeye git" hidden></button></span>
+    <span id="stat"><span id="done"></span><span id="sep" hidden> · </span><button type="button" id="walk" title="Sıradaki emin olunamayan kelimeye git" hidden></button></span>
   </div>
   <p class="sub legend"><span style="background:var(--chg)">yeşil</span> değiştirilen kelime ·
      <span style="background:var(--unsbg);border-bottom:2px dotted var(--uns)">sarı</span> emin olunamayan kelime — dokununca diğer seçeneğe geçer; <b>▾</b> işaretli kelimede seçenek listesi açılır.</p>
@@ -98,6 +99,7 @@
   var spans = [], walkAt = -1;            // spans: one per entry of last.words; walkAt: the word visited or changed last
   var armed = false;                      // true while the user is going through the words (Tab then goes on from walkAt even if the focus got lost)
   var engine, last = { text: '', words: [] }, picks = {};   // picks: "start:original" -> index into choices
+  var seen = {};                          // same keys: unsure words the user has been to (walked to, focused or clicked)
   try { engine = new harfiyen.Harfiyen(); $('ver').textContent = 'harfiyen ' + engine.version; }
   catch (e) { $('err').textContent = 'Yüklenemedi: ' + e.message; return; }
   function store(k, v) { try { if (v === undefined) return localStorage.getItem(k); localStorage.setItem(k, v); } catch (e) { return null; } }
@@ -119,7 +121,7 @@
   function render() {
     closeMenu();
     out.textContent = ''; spans = [];
-    var t = last.text, pos = 0, changed = 0, unsure = 0;
+    var t = last.text, pos = 0, changed = 0;
     last.words.forEach(function (w, i) {
       out.appendChild(document.createTextNode(t.slice(pos, w.start)));
       var ch = choices(w), p = picks[w.start + ':' + w.original] || 0;
@@ -132,22 +134,39 @@
         else s.title = 'Diğer seçenek: ' + ch[(p + 1) % ch.length];
       }
       s.tabIndex = (w.unsure && !p) ? 0 : -1;   // the Tab key walks through the unsure words only
-      if (w.unsure && !p) unsure++;
+      if (w.unsure && !p && seen[w.start + ':' + w.original]) s.className += ' s';
       if (ch[p] !== w.original) changed++;
       out.appendChild(s); spans.push(s); pos = w.end;
     });
     out.appendChild(document.createTextNode(t.slice(pos)));
-    $('done').textContent = t ? changed + ' kelime düzeltildi' + (unsure ? ' · ' : '') : '';
-    $('walk').textContent = unsure + ' kelimeden emin değilim ›';
-    $('walk').hidden = !t || !unsure;
+    $('done').textContent = t ? changed + ' kelime düzeltildi' : '';
+    count();
+  }
+  function count() {               // the count button: how many unsure words, and how many of them are still to be looked at
+    var unsure = 0, left = 0, i;
+    for (i = 0; i < spans.length; i++) if (unsureAt(i)) { unsure++; if (!spans[i].classList.contains('s')) left++; }
+    $('walk').textContent = unsure + ' kelimeden emin değilim' + (left === unsure ? '' : left ? ' · kalan ' + left : ' · hepsine bakıldı ✓') + ' ›';
+    $('walk').hidden = !unsure;
+    $('sep').hidden = !unsure;
+  }
+  function look(i) {               // the user has been to this word
+    var w = last.words[i];
+    if (!unsureAt(i) || spans[i].classList.contains('s')) return;
+    seen[w.start + ':' + w.original] = true;
+    spans[i].classList.add('s');
+    count();
   }
   function run() {
     engine.user.clear();
     engine.addWords(words.value.split(/\n/));
     last = engine.analyze(inp.value, force.checked);
-    var keep = {};
-    last.words.forEach(function (w) { var k = w.start + ':' + w.original; if (picks[k]) keep[k] = picks[k]; });
-    picks = keep; walkAt = -1; armed = false;
+    var keep = {}, kept = {};
+    last.words.forEach(function (w) {
+      var k = w.start + ':' + w.original;
+      if (picks[k] && picks[k] < choices(w).length) keep[k] = picks[k];
+      if (seen[k]) kept[k] = true;
+    });
+    picks = keep; seen = kept; walkAt = -1; armed = false;
     render();
   }
   function fit() {                 // the input box grows with its text (it never scrolls inside)
@@ -179,6 +198,7 @@
   }
   $('walk').addEventListener('click', walk);
   out.addEventListener('focusout', function (e) { if (e.target.classList) e.target.classList.remove('hit'); });
+  out.addEventListener('focusin', function (e) { var i = spans.indexOf(e.target); if (i >= 0) look(i); });
   function closeMenu() { menuFor = null; menu.hidden = true; menu.textContent = ''; }
   function openMenu(span, i) {     // the current spelling lies exactly on the word, the others are stacked above it (below, when there is no room above)
     var w = last.words[i], ch = choices(w), p = picks[w.start + ':' + w.original] || 0;
@@ -206,8 +226,8 @@
   }
   function act(span) {             // two spellings: switch; more: open (or close) the list
     var i = +span.getAttribute('data-i'), w = last.words[i], k = w.start + ':' + w.original, n = choices(w).length;
-    walkAt = i; armed = true;
-    if (n > 2) { var same = menuFor === i; closeMenu(); if (!same) openMenu(span, i); return; }
+    walkAt = i; armed = true; look(i);
+    if (n > 2) { var same = menuFor === i; closeMenu(); if (!same) openMenu(spans[i], i); return; }
     picks[k] = ((picks[k] || 0) + 1) % n;
     render();
     wordSpan(i).focus({ preventScroll: true });   // the span was rebuilt: keep the place, so Tab goes on from here
@@ -258,7 +278,7 @@
     if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(t).then(done, fallback); else fallback();
     function fallback() { var ta = document.createElement('textarea'); ta.value = t; document.body.appendChild(ta); ta.select(); try { document.execCommand('copy'); done(); } catch (e) {} document.body.removeChild(ta); }
   });
-  $('clear').addEventListener('click', function () { inp.value = ''; picks = {}; run(); inp.focus(); });
+  $('clear').addEventListener('click', function () { inp.value = ''; picks = {}; seen = {}; run(); inp.focus(); });
   window.__harfiyenTest = { run: run, current: current };
   run();
 })();
