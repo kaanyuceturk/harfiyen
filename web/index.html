@@ -26,7 +26,10 @@
   #out .u { background: var(--unsbg); border-bottom: 2px dotted var(--uns); border-radius: 3px; cursor: pointer; }
   #out .c[data-i] { cursor: pointer; }
   #out span:focus { outline: 0; }
-  #out span:focus-visible, #out .hit { outline: 2px solid var(--accent); outline-offset: 1px; }
+  #out span:focus-visible, #out span.hit { outline: 2px solid var(--accent); outline-offset: 1px; }   /* span.hit: must outweigh the :focus rule above */
+  #out span.hit { animation: hit .9s ease-out; }
+  @keyframes hit { from { box-shadow: 0 0 0 8px var(--accent); } to { box-shadow: 0 0 0 0 var(--accent); } }
+  @media (prefers-reduced-motion: reduce) { #out span.hit { animation: none; } }
   /* Words with three or more spellings open a list. Their mark is placed outside the text flow: it must not change how the pane wraps. */
   #out .m { position: relative; }
   #out .m::after { content: "▾"; position: absolute; right: -.28em; top: -.6em; font-size: .85em; line-height: 1; color: var(--accent); pointer-events: none; }
@@ -170,6 +173,7 @@
     var floor = getComputedStyle(bar).position === 'sticky' ? Math.min(window.innerHeight, bar.getBoundingClientRect().top) : window.innerHeight;
     walkAt = i;
     s.focus({ preventScroll: true });
+    Array.prototype.forEach.call(out.querySelectorAll('.hit'), function (o) { o.classList.remove('hit'); });
     s.classList.add('hit');
     if (r.top < 0 || r.bottom > floor) s.scrollIntoView({ block: 'center', behavior: window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
   }
