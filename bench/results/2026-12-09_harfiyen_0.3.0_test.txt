@@ -1,0 +1,27 @@
+harfiyen 0.3.0, shipped Python runtime, TEST sets (tools/lab_shipped.py <workdir> test - - brief), 2026-12-09
+ud_test: word 99.363  sentence 94.90  damage 0.0554  marked 3.66%  error among unmarked 0.167%  errors 115 (marked 86)  41615 words/s
+tatoeba_test: word 99.763  sentence 98.83  damage 0.0370  marked 1.59%  error among unmarked 0.051%  errors 243 (marked 191)  69332 words/s
+news24_test: word 99.685  sentence 96.01  damage 0.0139  marked 1.48%  error among unmarked 0.073%  errors 885 (marked 682)  71116 words/s
+
+Partial input on TEST (word accuracy; correct = text already right, ascii = all letters stripped, german = ç ğ ı ş missing, i-only = ı/İ missing, no-g = ğ missing, half = half the words stripped):
+0.3.0:
+ud_test correct 99.94 | ascii 99.36 | german 99.33 | i-only 99.52 | no-g 99.78 | half 96.71
+tatoeba_test correct 99.96 | ascii 99.76 | german 99.67 | i-only 99.69 | no-g 99.83 | half 98.73
+news24_test correct 99.99 | ascii 99.69 | german 99.70 | i-only 99.83 | no-g 99.93 | half 96.65
+0.2.0 (same script, checkout 97eb13a):
+ud_test correct 99.97 | ascii 99.36 | german 94.99 | i-only 89.22 | no-g 95.67 | half 95.71
+tatoeba_test correct 99.97 | ascii 99.76 | german 95.96 | i-only 92.35 | no-g 96.22 | half 97.58
+news24_test correct 99.99 | ascii 99.68 | german 95.35 | i-only 88.62 | no-g 95.42 | half 95.73
+
+Marking levels and the strict option on TEST (x2.00 = strict, the page's "Daha çok işaretle"):
+x1.00 ud_test: marked 3.66%  level2 7% of marks holding 28% of marked errors  errors 115 unmarked 29 (0.167%)
+x1.00 tatoeba_test: marked 1.59%  level2 8% of marks holding 31% of marked errors  errors 243 unmarked 52 (0.051%)
+x1.00 news24_test: marked 1.48%  level2 14% of marks holding 37% of marked errors  errors 885 unmarked 203 (0.073%)
+x2.00 ud_test: marked 5.88%  level2 5% of marks holding 26% of marked errors  errors 115 unmarked 21 (0.124%)
+x2.00 tatoeba_test: marked 2.90%  level2 4% of marks holding 29% of marked errors  errors 243 unmarked 41 (0.041%)
+x2.00 news24_test: marked 3.16%  level2 6% of marks holding 35% of marked errors  errors 885 unmarked 157 (0.058%)
+
+DEV sets, same build:
+ud_dev: word 99.401  sentence 95.24  damage 0.0324  marked 3.82%  error among unmarked 0.146%  errors 111 (marked 85)  42314 words/s
+tatoeba_dev: word 99.781  sentence 98.93  damage 0.0319  marked 1.62%  error among unmarked 0.053%  errors 226 (marked 172)  69564 words/s
+news24_dev: word 99.681  sentence 95.90  damage 0.0121  marked 1.57%  error among unmarked 0.071%  errors 447 (marked 349)  71925 words/s

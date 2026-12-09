@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "harfiyen"
-version = "0.2.0"
+version = "0.3.0"
 description = "Turkish diacritics restoration tool (deasciifier): cok guzel -> çok güzel"
 readme = "README.md"
 requires-python = ">=3.9"

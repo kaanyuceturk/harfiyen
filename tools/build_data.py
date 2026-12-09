@@ -19,7 +19,7 @@ EXP_OUT = sys.argv[5] if len(sys.argv) > 5 and sys.argv[5] != '-' else None
 WMIN = int(sys.argv[6]) if len(sys.argv) > 6 else 1        # drop weights smaller than this (in 1/16 units)
 HEXTRA = int(sys.argv[7]) if len(sys.argv) > 7 else 8      # hash bits beyond log2(number of weights of the key)
 BLOOM_BITS = int(sys.argv[8]) if len(sys.argv) > 8 else 9  # Bloom filter bits per known word
-VERSION = '0.2.0'
+VERSION = '0.3.0'
 
 sys.path.insert(0, W + '/pkg_yuret/turkish-deasciifier-master')
 from turkish.deasciifier import Deasciifier

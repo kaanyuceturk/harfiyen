@@ -62,29 +62,32 @@ Böyle başlatılınca her uygulamada ⌃⌥⌘- tuşunu dinler: seçimi ⌘C il
 
 ## Doğruluk
 
-Doğru yazılmış metnin Türkçe harfleri silinip araca geri düzelttirildi. Test metinleri eğitimde kullanılmadı; ayarlar ayrı geliştirme setlerinde yapıldı. Ölçüm: 7 Aralık 2026, sürüm 0.2.0.
+Doğru yazılmış metnin Türkçe harfleri silinip araca geri düzelttirildi. Test metinleri eğitimde kullanılmadı; ayarlar ayrı geliştirme setlerinde yapıldı. Ölçüm: 9 Aralık 2026, sürüm 0.3.0 (0.2.0: 7 Aralık).
 
 | | Akademik (UD, 2.079 cümle) | Günlük (Tatoeba, 20.000) | Haber 2024 (20.000) |
 |---|---|---|---|
 | **Kelime doğruluğu** | | | |
-| harfiyen 0.2.0 | **%99,36** | **%99,76** | **%99,68** |
+| harfiyen 0.3.0 | **%99,36** | **%99,76** | **%99,69** |
+| harfiyen 0.2.0 | %99,36 | %99,76 | %99,68 |
 | harfiyen 0.1.0 | %99,19 | %99,68 | %99,57 |
 | Yüret tablosu (2010) | %98,53 | %99,09 | %98,78 |
 | turkce-kit 0.2.1 | %98,40 | %98,90 | %98,61 |
 | **Cümlenin tamamı doğru** | | | |
-| harfiyen 0.2.0 | **%94,9** | **%98,8** | **%95,9** |
+| harfiyen 0.3.0 | **%94,9** | **%98,8** | **%96,0** |
+| harfiyen 0.2.0 | %94,9 | %98,8 | %95,9 |
 | harfiyen 0.1.0 | %93,5 | %98,4 | %94,6 |
 | Yüret tablosu (2010) | %88,8 | %95,6 | %85,5 |
 | turkce-kit 0.2.1 | %87,6 | %94,6 | %83,6 |
 | **Zaten doğru metinde değiştirilen kelime** | | | |
+| harfiyen 0.3.0 | %0,06 | %0,04 | %0,01 |
 | harfiyen 0.2.0 | **%0,03** | **%0,03** | **%0,01** |
 | harfiyen 0.1.0 | %0,04 | %0,04 | %0,01 |
 | Yüret tablosu (2010) | %1,47 | %0,91 | %1,22 |
 | turkce-kit 0.2.1 | %0,32 | %0,33 | %0,21 |
 
-harfiyen 0.2.0 kelimelerin %1,4–3,7'sini "emin değilim" diye işaretler (haber %1,4 · günlük %1,6 · akademik %3,7); işaretlemediği kelimelerde hata oranı %0,05–0,17'dir (günlük %0,05 · haber %0,09 · akademik %0,17). 0.1.0'da bu değerler %2,0–4,9 ve %0,07–0,17 idi.
+harfiyen 0.3.0 kelimelerin %1,5–3,7'sini "emin değilim" diye işaretler (haber %1,5 · günlük %1,6 · akademik %3,7); işaretlemediği kelimelerde hata oranı %0,05–0,17'dir (günlük %0,05 · haber %0,07 · akademik %0,17). 0.2.0'da bu değerler %1,4–3,7 ve %0,05–0,17 (haber %0,09), 0.1.0'da %2,0–4,9 ve %0,07–0,17 idi. 0.3.0 zaten doğru metinde biraz daha çok kelime değiştirir (5 / 29 / 26 yerine 10 / 38 / 39 kelime); bu, bazı Türkçe harfleri eksik yazılmış metni düzeltebilmenin bedelidir (sürüm notlarına bakın).
 
-Sınırlar: yöntem yüzde yüz doğru olamaz. "Dedem oldu / öldü" gibi cümlelerde bilgi yazıda yoktur; özel isimler ve yabancı kelimeler tahmindir. Tatoeba eğitim ve test cümleleri birbirine benzeyebildiği için o sütun biraz iyimser olabilir. Test setleri iki kez kullanıldı (0.1.0 ve 0.2.0 için birer ölçüm); ayarlar ikisinde de yalnızca geliştirme setlerinde seçildi. Kalan "hataların" bir kısmı test metnindeki yazım hatalarıdır (araç doğrusunu yazıyor, metin yanlış).
+Sınırlar: yöntem yüzde yüz doğru olamaz. "Dedem oldu / öldü" gibi cümlelerde bilgi yazıda yoktur; özel isimler ve yabancı kelimeler tahmindir. Tatoeba eğitim ve test cümleleri birbirine benzeyebildiği için o sütun biraz iyimser olabilir. Test setleri üç kez kullanıldı (0.1.0, 0.2.0 ve 0.3.0 için birer ölçüm); ayarlar her seferinde yalnızca geliştirme setlerinde seçildi. Kalan "hataların" bir kısmı test metnindeki yazım hatalarıdır (araç doğrusunu yazıyor, metin yanlış).
 
 ## Nasıl çalışır
 
@@ -97,13 +100,12 @@ Python ve JavaScript sürümleri aynı veri dosyasını okur ve 30.000 üretilmi
 
 ## Sürüm notları
 
-**Yayımlanmamış** (main dalı, 9 Aralık 2026). Yukarıdaki tablo 0.2.0'ındır; aşağıdaki sayılar geliştirme setlerinde (akademik / günlük / haber) ölçüldü, test setleri bir sonraki sürümde ölçülecek.
-- Eksik harfli klavye: Almanca klavye gibi ö ü yazıp ç ğ ı ş yazamayan metinde kelime doğruluğu %95,0 / %95,9 / %95,2 → %99,3 / %99,7 / %99,7; yalnızca ı/İ eksikse %88,5 / %92,4 / %88,7 → %99,5 / %99,7 / %99,8. Bunun bedeli: zaten doğru metinde değiştirilen kelime %0,022 / %0,023 / %0,008 → %0,032 / %0,032 / %0,012.
-- Noktalı kısaltmalar: `A.S.` → A.Ş., `M.O.` → M.Ö. (işaretli; kişi baş harfleri de olabilir); içlerindeki büyük harfler işaretleniyor. Haber setinde işaretsiz kalan hata %0,094 → %0,071.
-- Kapanan tırnaktan sonra gelen ek (`"son arzu"su`) tırnaklı kelimeye bağlanıyor (model yeniden eğitildi): hata sayısı 114 / 228 / 448 → 111 / 226 / 447.
-- Yapı koruma (LaTeX, HTML, #etiket, `kod`, dosya yolları, bozuk kodlama, İngilizce terimler) ve satır sonunda bölünmüş kelimeler; geliştirme setlerinin sayıları değişmedi.
+**0.3.0** (9 Aralık 2026) — bazı Türkçe harfleri eksik metin, yapı koruma, isteğe bağlı şapkalı harfler, iki işaret seviyesi, internetsiz sayfa. Test setlerinde ölçüldü (akademik / günlük / haber); ölçümün tamamı `bench/results/2026-12-09_harfiyen_0.3.0_test.txt` dosyasında.
+- Eksik harfli klavye: Almanca klavye gibi ö ü yazıp ç ğ ı ş yazamayan metinde kelime doğruluğu %95,0 / %96,0 / %95,4 → %99,3 / %99,7 / %99,7; yalnızca ı/İ eksikse %89,2 / %92,4 / %88,6 → %99,5 / %99,7 / %99,8. Bunun bedeli: zaten doğru metinde değiştirilen kelime %0,028 / %0,028 / %0,009 → %0,055 / %0,037 / %0,014.
+- Noktalı kısaltmalar: `A.S.` → A.Ş., `M.O.` → M.Ö. (işaretli; kişi baş harfleri de olabilir); içlerindeki büyük harfler işaretleniyor. Kapanan tırnaktan sonra gelen ek (`"son arzu"su`) tırnaklı kelimeye bağlanıyor (model yeniden eğitildi). Haber setinde hata 904 → 885, işaretsiz kalan hata %0,092 → %0,073; diğer iki sette değişmedi.
+- Yapı koruma (LaTeX, HTML, #etiket, `kod`, dosya yolları, bozuk kodlama, İngilizce terimler) ve satır sonunda bölünmüş kelimeler; test setlerinin sayıları değişmedi.
 - İsteğe bağlı şapkalı harfler: eğitim metninde yazarların en az %10'unun şapkalı yazdığı 923 yazılış (`tools/build_circ.py`). TDK listesiyle karşılaştırılmadı; hala/hâlâ, kar/kâr gibi iki anlamlılar yalnızca işaretlenir. Test metinlerinin yazarları şapkayı nerdeyse hiç kullanmadığı için doğruluğu ölçülemedi.
-- İki işaret seviyesi (`level`): turuncu işaretler, işaretlerin %8 / %8 / %16'sı ama işaretli hataların %25 / %27 / %45'i. "Daha çok işaretle" (eşik iki katı): işaretli kelime %3,8 / %1,6 / %1,6 → %6,0 / %2,9 / %3,3; işaretsiz kalan hata 26 / 54 / 98 → 18 / 31 / 66.
+- İki işaret seviyesi (`level`): turuncu işaretler, işaretlerin %7 / %8 / %14'ü ama işaretli hataların %28 / %31 / %37'si. "Daha çok işaretle" (eşik iki katı): işaretli kelime %3,7 / %1,6 / %1,5 → %5,9 / %2,9 / %3,2; işaretsiz kalan hata 29 / 52 / 203 → 21 / 41 / 157.
 - Sayfa internet olmadan çalışır ve ana ekrana eklenebilir (manifest, service worker, simge).
 
 **0.2.0** (7 Aralık 2026) — hatalar yaklaşık dörtte bir azaldı, veri dosyası 3 MB'ın altında kaldı.

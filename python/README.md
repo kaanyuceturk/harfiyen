@@ -24,7 +24,7 @@ sentences that already have Turkish letters · `--words file.txt` personal dicti
 - Leaves text that already has Turkish letters, web and e-mail addresses, abbreviations and English sentences alone.
 - Pure Python, standard library only, about 3 MB of data, works offline.
 
-Word accuracy on held-out test text (version 0.2.0): 99.36% academic, 99.76% everyday, 99.68% news. The method cannot be
+Word accuracy on held-out test text (version 0.3.0): 99.36% academic, 99.76% everyday, 99.69% news. The method cannot be
 right every time; check the words marked as unsure.
 
 Documentation, measurements, the JavaScript version and a page to try it in the browser:

@@ -64,29 +64,31 @@ Started this way it listens for ⌃⌥⌘- in every app: it copies the selection
 
 ## Accuracy
 
-Correctly written text had its Turkish letters stripped and was given to each tool to restore. The test texts were not used for training; settings were chosen on separate development sets. Measured on 7 December 2026, version 0.2.0.
+Correctly written text had its Turkish letters stripped and was given to each tool to restore. The test texts were not used for training; settings were chosen on separate development sets. Measured on 9 December 2026, version 0.3.0 (0.2.0 on 7 December).
 
 | | Academic (UD, 2,079 sentences) | Everyday (Tatoeba, 20,000) | News 2024 (20,000) |
 |---|---|---|---|
 | **Words correct** | | | |
-| harfiyen 0.2.0 | **99.36%** | **99.76%** | **99.68%** |
+| harfiyen 0.3.0 | **99.36%** | **99.76%** | **99.69%** |
+| harfiyen 0.2.0 | 99.36% | 99.76% | 99.68% |
 | harfiyen 0.1.0 | 99.19% | 99.68% | 99.57% |
 | Yüret's table (2010) | 98.53% | 99.09% | 98.78% |
 | turkce-kit 0.2.1 | 98.40% | 98.90% | 98.61% |
 | **Whole sentence correct** | | | |
-| harfiyen 0.2.0 | **94.9%** | **98.8%** | **95.9%** |
+| harfiyen 0.3.0 | **94.9%** | **98.8%** | **96.0%** |
+| harfiyen 0.2.0 | 94.9% | 98.8% | 95.9% |
 | harfiyen 0.1.0 | 93.5% | 98.4% | 94.6% |
 | Yüret's table (2010) | 88.8% | 95.6% | 85.5% |
 | turkce-kit 0.2.1 | 87.6% | 94.6% | 83.6% |
 | **Words changed in text that was already correct** | | | |
+| harfiyen 0.3.0 | 0.06% | 0.04% | 0.01% |
 | harfiyen 0.2.0 | **0.03%** | **0.03%** | **0.01%** |
 | harfiyen 0.1.0 | 0.04% | 0.04% | 0.01% |
 | Yüret's table (2010) | 1.47% | 0.91% | 1.22% |
 | turkce-kit 0.2.1 | 0.32% | 0.33% | 0.21% |
 
-harfiyen 0.2.0 marks 1.4–3.7% of the words as unsure (news 1.4% · everyday 1.6% · academic 3.7%); among the words it does not mark, the error rate is 0.05–0.17% (everyday 0.05% · news 0.09% · academic 0.17%). For 0.1.0 these were 2.0–4.9% and 0.07–0.17%.
-
-Limits: the method cannot be right every time. In a sentence like "Dedem oldu / öldü" the information is simply not in the typed text; names and foreign words are guesses. Tatoeba training and test sentences can resemble each other, so that column may be a little optimistic. The test sets were used twice (one measurement each for 0.1.0 and 0.2.0); both times the settings were chosen on the development sets only. Some of the remaining "errors" are spelling mistakes in the test text itself (the tool writes the right form, the text has the wrong one).
+harfiyen 0.3.0 marks 1.5–3.7% of the words as unsure (news 1.5% · everyday 1.6% · academic 3.7%); among the words it does not mark, the error rate is 0.05–0.17% (everyday 0.05% · news 0.07% · academic 0.17%). For 0.2.0 these were 1.4–3.7% and 0.05–0.17% (news 0.09%); for 0.1.0, 2.0–4.9% and 0.07–0.17%. 0.3.0 changes a few more words of text that was already correct (10 / 38 / 39 words instead of 5 / 29 / 26); this is the price of restoring text typed with some Turkish letters missing (see the release notes).
+Limits: the method cannot be right every time. In a sentence like "Dedem oldu / öldü" the information is simply not in the typed text; names and foreign words are guesses. Tatoeba training and test sentences can resemble each other, so that column may be a little optimistic. The test sets were used three times (one measurement each for 0.1.0, 0.2.0 and 0.3.0); each time the settings were chosen on the development sets only. Some of the remaining "errors" are spelling mistakes in the test text itself (the tool writes the right form, the text has the wrong one).
 
 ## How it works
 
@@ -99,13 +101,12 @@ The Python and JavaScript versions read the same data file and give exactly the 
 
 ## Release notes
 
-**Unreleased** (main branch, 9 December 2026). The table above is for 0.2.0; the numbers below were measured on the development sets (academic / everyday / news); the test sets will be measured for the next version.
-- Keyboards missing letters: in text typed like on a German keyboard (ö ü typed, ç ğ ı ş missing) words correct 95.0 / 95.9 / 95.2% → 99.3 / 99.7 / 99.7%; with only ı/İ missing 88.5 / 92.4 / 88.7% → 99.5 / 99.7 / 99.8%. The price: words changed in text that was already correct 0.022 / 0.023 / 0.008% → 0.032 / 0.032 / 0.012%.
-- Dotted abbreviations: `A.S.` → A.Ş., `M.O.` → M.Ö. (marked; they can be a person's initials); capitals inside them are marked. News: errors among unmarked words 0.094% → 0.071%.
-- A suffix after a closing quote (`"son arzu"su`) hangs on the quoted word (model retrained): errors 114 / 228 / 448 → 111 / 226 / 447.
-- Structure protection (LaTeX, HTML, #hashtags, `code`, file paths, garbled code pages, English terms) and words broken at a line end; the development numbers did not change.
+**0.3.0** (9 December 2026) — text with only some Turkish letters missing, structure protection, optional circumflex letters, two marking levels, offline page. Measured on the test sets (academic / everyday / news); full output in `bench/results/2026-12-09_harfiyen_0.3.0_test.txt`.
+- Keyboards missing letters: in text typed like on a German keyboard (ö ü typed, ç ğ ı ş missing) words correct 95.0 / 96.0 / 95.4% → 99.3 / 99.7 / 99.7%; with only ı/İ missing 89.2 / 92.4 / 88.6% → 99.5 / 99.7 / 99.8%. The price: words changed in text that was already correct 0.028 / 0.028 / 0.009% → 0.055 / 0.037 / 0.014%.
+- Dotted abbreviations: `A.S.` → A.Ş., `M.O.` → M.Ö. (marked; they can be a person's initials); capitals inside them are marked. A suffix after a closing quote (`"son arzu"su`) hangs on the quoted word (model retrained). News: errors 904 → 885, errors among unmarked words 0.092% → 0.073%; the other two sets did not change.
+- Structure protection (LaTeX, HTML, #hashtags, `code`, file paths, garbled code pages, English terms) and words broken at a line end; the test numbers did not change.
 - Optional circumflex letters: 923 spellings that at least 10% of the writers in the training text write with a circumflex (`tools/build_circ.py`). Not checked against TDK's list; words like hala/hâlâ, kar/kâr with two meanings are only marked. Its accuracy could not be measured: the writers of the test texts almost never use the circumflex.
-- Two marking levels (`level`): orange marks are 8 / 8 / 16% of the marks but hold 25 / 27 / 45% of the marked errors. "Mark more" (doubled threshold): marked words 3.8 / 1.6 / 1.6% → 6.0 / 2.9 / 3.3%; errors left unmarked 26 / 54 / 98 → 18 / 31 / 66.
+- Two marking levels (`level`): orange marks are 7 / 8 / 14% of the marks but hold 28 / 31 / 37% of the marked errors. "Mark more" (doubled threshold): marked words 3.7 / 1.6 / 1.5% → 5.9 / 2.9 / 3.2%; errors left unmarked 29 / 52 / 203 → 21 / 41 / 157.
 - The page works without a connection and can be added to the home screen (manifest, service worker, icon).
 
 **0.2.0** (7 December 2026) — about a quarter fewer errors; the data file stays under 3 MB.
