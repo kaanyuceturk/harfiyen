@@ -1,0 +1,28 @@
+{
+  "name": "harfiyen — Türkçe karakter düzeltici",
+  "short_name": "harfiyen",
+  "description": "Türkçe karakter kullanmadan yazılmış metne ç ğ ı ö ş ü harflerini geri koyar. Her şey cihazınızda çalışır.",
+  "lang": "tr",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#f6f5f1",
+  "theme_color": "#0b6e4f",
+  "icons": [
+    {
+      "src": "icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png"
+    },
+    {
+      "src": "icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png"
+    },
+    {
+      "src": "icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml"
+    }
+  ]
+}

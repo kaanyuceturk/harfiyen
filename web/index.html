@@ -4,6 +4,9 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>harfiyen — Türkçe karakter düzeltici</title>
+<meta name="theme-color" content="#0b6e4f">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icon-180.png">
 <style>
   :root { --bg:#f6f5f1; --card:#fff; --ink:#1d1d1f; --mute:#6b6b70; --line:#dcdad3; --accent:#0b6e4f; --chg:#e3f3ea; --uns:#b26a00; --unsbg:#fff3d6; --dbt:#c2410c; --dbtbg:#ffe1cc; }
   @media (prefers-color-scheme: dark) { :root { --bg:#161617; --card:#222224; --ink:#f1f1f3; --mute:#9a9aa1; --line:#3a3a3e; --accent:#5fd0a5; --chg:#1d3a30; --uns:#ffc46b; --unsbg:#40321a; --dbt:#ff9a62; --dbtbg:#4a2615; } }
@@ -324,6 +327,11 @@
   });
   $('clear').addEventListener('click', function () { inp.value = ''; picks = {}; seen = {}; run(); inp.focus(); });
   window.__harfiyenTest = { run: run, current: current };
+  // served from a web address: the page can be installed and keeps working without a connection (sw.js); not from a file
+  if (/^https?:$/.test(location.protocol)) {
+    var ml = document.createElement('link'); ml.rel = 'manifest'; ml.href = 'manifest.webmanifest'; document.head.appendChild(ml);
+    if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(function () {});
+  }
   run();
 })();
 </script>
