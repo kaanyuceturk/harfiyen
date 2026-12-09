@@ -46,6 +46,19 @@ _DOTTED = re.compile(r'^[^\W\d_]{1,2}(\.[^\W\d_]{1,2})+\.?[,;:!?)]*$')
 _CHUNK = re.compile(r'\S+')
 # dotted abbreviations whose plain spelling stands for a Turkish one: A.S. -> A.Ş. (company), M.O. -> M.Ö. (BC)
 _DOTTED_TR = {'A.S': 'A.Ş', 'M.O': 'M.Ö'}
+# markup and code that is left alone wherever it stands: LaTeX commands (and the label-like argument of a few),
+# HTML tags and entities, hashtags, `code`
+_STRUCTURE = re.compile(r'\\(?:cite[A-Za-z]*|[a-z]*ref|label|begin|end|usepackage|documentclass|includegraphics|input|include'
+                        r'|bibliography|bibliographystyle|url|href)\*?(?:\[[^\]\n]*\])*\{[^}\n]*\}'
+                        r'|\\[A-Za-z]+|</?[A-Za-z][^<>\n]*>|&#?[A-Za-z0-9]+;|#[A-Za-z0-9_çğıöşüÇĞİÖŞÜ]+|`[^`\n]+`')
+# a chunk that is a file name or a path
+_FILE = re.compile(r'^(?:[A-Za-z]:\\|~?/|\.\.?/)|\.(?:json|txt|py|js|ts|html?|css|md|pdf|docx?|xlsx?|pptx?|csv|png|jpe?g|gif|svg|zip|exe|sh'
+                   r'|ya?ml|xml|log|ini|cfg|tex|bib)[,;:!?)]*$', re.I)
+# a chunk whose Turkish letters were garbled by a wrong code page ("yanlýþ", "TÃ¼rkÃ§e")
+_MOJIBAKE = re.compile('[þýðÞÝÐ]|[ÃÄÅ][\u0080-\u00bf\u0152\u0153\u0160\u0161\u0178\u017d\u017e\u0192\u02c6\u02dc'
+                       '\u2013-\u203a\u20ac\u2122]')
+# an unknown word that looks English ("overfitting", "dashboard") is left as typed
+_ENGLISH_LOOK = re.compile(r'(?:ing|ings|tion|tions|ness|ment|ments|ship|ware)$')
 
 DATA_FILE = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'harfiyen-data.json')
 
@@ -53,6 +66,7 @@ DATA_FILE = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'harfiyen-d
 _FOLD_T = str.maketrans(FOLD)
 _LOWER_T = str.maketrans(LOWER)
 # every Turkish letter replaced by the plain letter of an English keyboard, case kept
+_LOWER_LETTERS = frozenset('abcdefghijklmnopqrstuvwxyzçğıöşüâîû')
 _PLAIN_T = str.maketrans('çğıöşüÇĞİÖŞÜâîûÂÎÛ', 'cgiosuCGIOSUaiuAIU')
 
 
@@ -304,11 +318,21 @@ class Harfiyen:
         for m in _CHUNK.finditer(text):
             c = m.group()
             low = c.lower()
-            if '@' in c or '://' in c or low.startswith('www.') or _DOMAIN.match(c):
+            if '@' in c or '://' in c or low.startswith('www.') or _DOMAIN.match(c) or _FILE.search(c) or _MOJIBAKE.search(c):
                 out.append((m.start(), m.end(), 0))
             elif _DOTTED.match(c):
                 out.append((m.start(), m.end(), 1))
-        return out
+        extra = [(m.start(), m.end(), 0) for m in _STRUCTURE.finditer(text)]
+        if not extra:
+            return out
+        merged = []
+        for sp in sorted(out + extra):
+            if merged and sp[0] < merged[-1][1]:
+                last = merged[-1]
+                merged[-1] = (last[0], max(last[1], sp[1]), 0)
+            else:
+                merged.append(sp)
+        return merged
 
     def _weights(self, e):
         """Decode one key's weights: (hash delta as varint, then one signed byte per form; a single byte when
@@ -378,6 +402,40 @@ class Harfiyen:
     def analyze(self, text, force=False):
         """Returns (restored_text, words). words: one dict per changed or unsure word:
         start, end, original, restored, unsure (bool), alternatives (other spellings, lower-case)."""
+        # a word broken at a line end ("duzel-\ntilmis", as in text copied from a PDF) is restored as one word
+        cut = [j for j in range(1, len(text) - 2) if text[j] == '-' and text[j + 1] == '\n'
+               and text[j - 1] in _LOWER_LETTERS and text[j + 2] in _LOWER_LETTERS]
+        if not cut:
+            return self._analyze(text, force)
+        pos = []
+        prev = 0
+        for j in cut:
+            pos.extend(range(prev, j))
+            prev = j + 2
+        pos.extend(range(prev, len(text)))
+        joined, jw = self._analyze(''.join(text[p] for p in pos), force)
+        out = list(text)
+        for j, ch in enumerate(joined):
+            out[pos[j]] = ch
+        words = []
+        for x in jw:
+            s, e = pos[x['start']], pos[x['end'] - 1] + 1
+            inner = pos[x['start']:x['end']]
+            alts = []
+            for a in x['alternatives']:
+                k = 0
+                b = []
+                for p in range(s, e):
+                    if inner[k] == p:
+                        b.append(a[k])
+                        k += 1
+                    else:
+                        b.append(text[p])
+                alts.append(''.join(b))
+            words.append(dict(x, start=s, end=e, original=text[s:e], restored=''.join(out[s:e]), alternatives=alts))
+        return ''.join(out), words
+
+    def _analyze(self, text, force):
         toks = [(m.start(), m.end(), m.group()) for m in WORD.finditer(text)]
         keys = [key_of(w) for _, _, w in toks]
         sents = sentences(text, toks)
@@ -446,6 +504,8 @@ class Harfiyen:
                 known = key in self.known
                 if not known and len(w) > 1 and all(c in UPPER for c in w):
                     pass                      # unknown word in capitals: an abbreviation or a code, leave it
+                elif not known and _ENGLISH_LOOK.search(key):
+                    pass                      # unknown word that looks English: leave it
                 else:
                     form = self._pattern(key)
                     if not known:

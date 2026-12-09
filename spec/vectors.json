@@ -169,6 +169,18 @@
   {
    "in": "Ornek Insaat A.S. bugun acildi.",
    "out": "Örnek İnşaat A.Ş. bugün açıldı."
+  },
+  {
+   "in": "Bu calismada \\cite{yuret2010} yontemi kullanildi, \\textbf{cok onemli}.",
+   "out": "Bu çalışmada \\cite{yuret2010} yöntemi kullanıldı, \\textbf{çok önemli}."
+  },
+  {
+   "in": "<a href=\"/iletisim\">Iletisim</a> sayfasina #gununsozu etiketiyle yazin, sonra config.json dosyasini acin.",
+   "out": "<a href=\"/iletisim\">İletişim</a> sayfasına #gununsozu etiketiyle yazın, sonra config.json dosyasını açın."
+  },
+  {
+   "in": "Bu metin duzel-\ntilmis ve overfitting gozlendi.",
+   "out": "Bu metin düzel-\ntilmiş ve overfitting gözlendi."
   }
  ]
 }

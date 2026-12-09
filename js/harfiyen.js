@@ -40,6 +40,16 @@
   var CHUNK = /\S+/g;
   /* dotted abbreviations whose plain spelling stands for a Turkish one: A.S. -> A.Ş. (company), M.O. -> M.Ö. (BC) */
   var DOTTED_TR = { 'A.S': 'A.Ş', 'M.O': 'M.Ö' };
+  /* markup and code that is left alone wherever it stands: LaTeX commands (and the label-like argument of a few),
+   * HTML tags and entities, hashtags, `code` */
+  var STRUCTURE = /\\(?:cite[A-Za-z]*|[a-z]*ref|label|begin|end|usepackage|documentclass|includegraphics|input|include|bibliography|bibliographystyle|url|href)\*?(?:\[[^\]\n]*\])*\{[^}\n]*\}|\\[A-Za-z]+|<\/?[A-Za-z][^<>\n]*>|&#?[A-Za-z0-9]+;|#[A-Za-z0-9_çğıöşüÇĞİÖŞÜ]+|`[^`\n]+`/g;
+  /* a chunk that is a file name or a path */
+  var FILE = /^(?:[A-Za-z]:\\|~?\/|\.\.?\/)|\.(?:json|txt|py|js|ts|html?|css|md|pdf|docx?|xlsx?|pptx?|csv|png|jpe?g|gif|svg|zip|exe|sh|ya?ml|xml|log|ini|cfg|tex|bib)[,;:!?)]*$/i;
+  /* a chunk whose Turkish letters were garbled by a wrong code page ("yanlýþ", "TÃ¼rkÃ§e") */
+  var MOJIBAKE = /[þýðÞÝÐ]|[ÃÄÅ][\x80-\xbf\u{152}\u{153}\u{160}\u{161}\u{178}\u{17d}\u{17e}\u{192}\u{2c6}\u{2dc}\u{2013}-\u{203a}\u{20ac}\u{2122}]/u;
+  /* an unknown word that looks English ("overfitting", "dashboard") is left as typed */
+  var ENGLISH_LOOK = /(?:ing|ings|tion|tions|ness|ment|ments|ship|ware)$/;
+  var LOWER_LETTERS = "abcdefghijklmnopqrstuvwxyzçğıöşüâîû";
   var IS_ALPHA = /^\p{L}$/u, IS_SPACE = /^\s$/;
 
   function mapChars(word, table) { var r = ''; for (var i = 0; i < word.length; i++) { var c = word[i]; r += table[c] !== undefined ? table[c] : c; } return r; }
@@ -251,10 +261,20 @@
     CHUNK.lastIndex = 0;
     while ((m = CHUNK.exec(text)) !== null) {
       var c = m[0];
-      if (c.indexOf('@') >= 0 || c.indexOf('://') >= 0 || c.toLowerCase().indexOf('www.') === 0 || DOMAIN.test(c)) out.push([m.index, m.index + c.length, 0]);
+      if (c.indexOf('@') >= 0 || c.indexOf('://') >= 0 || c.toLowerCase().indexOf('www.') === 0 || DOMAIN.test(c) || FILE.test(c) || MOJIBAKE.test(c)) out.push([m.index, m.index + c.length, 0]);
       else if (DOTTED.test(c)) out.push([m.index, m.index + c.length, 1]);
     }
-    return out;
+    var extra = [];
+    STRUCTURE.lastIndex = 0;
+    while ((m = STRUCTURE.exec(text)) !== null) extra.push([m.index, m.index + m[0].length, 0]);
+    if (!extra.length) return out;
+    var all = out.concat(extra).sort(function (p, q) { return p[0] - q[0] || p[1] - q[1] || p[2] - q[2]; }), merged = [];
+    for (var i = 0; i < all.length; i++) {
+      var sp = all[i], last = merged[merged.length - 1];
+      if (last && sp[0] < last[1]) merged[merged.length - 1] = [last[0], Math.max(last[1], sp[1]), 0];
+      else merged.push(sp);
+    }
+    return merged;
   }
   /* Decode one key's weights: hash delta as varint, then one signed byte per form (a single byte when there
    * are two forms, the second being its negative). */
@@ -304,6 +324,30 @@
   /* Returns {text, words}. words: one entry per changed or unsure word:
    * {start, end, original, restored, unsure, alternatives}. */
   Harfiyen.prototype.analyze = function (text, force) {
+    /* a word broken at a line end ("duzel-\ntilmis", as in text copied from a PDF) is restored as one word */
+    var cut = [], j, k;
+    for (j = 1; j < text.length - 2; j++) {
+      if (text[j] === '-' && text[j + 1] === '\n' && LOWER_LETTERS.indexOf(text[j - 1]) >= 0 && LOWER_LETTERS.indexOf(text[j + 2]) >= 0) cut.push(j);
+    }
+    if (!cut.length) return this._analyze(text, force);
+    var pos = [], prev = 0, joined = '';
+    for (j = 0; j < cut.length; j++) { for (k = prev; k < cut[j]; k++) pos.push(k); prev = cut[j] + 2; }
+    for (k = prev; k < text.length; k++) pos.push(k);
+    for (j = 0; j < pos.length; j++) joined += text[pos[j]];
+    var r = this._analyze(joined, force), out = text.split(''), words = [];
+    for (j = 0; j < r.text.length; j++) out[pos[j]] = r.text[j];
+    for (j = 0; j < r.words.length; j++) {
+      var x = r.words[j], s = pos[x.start], e = pos[x.end - 1] + 1, inner = pos.slice(x.start, x.end), alts = [];
+      for (var a = 0; a < x.alternatives.length; a++) {
+        var b = '', q = 0;
+        for (var p = s; p < e; p++) { if (inner[q] === p) { b += x.alternatives[a][q]; q++; } else b += text[p]; }
+        alts.push(b);
+      }
+      words.push({ start: s, end: e, original: text.slice(s, e), restored: out.slice(s, e).join(''), unsure: x.unsure, alternatives: alts });
+    }
+    return { text: out.join(''), words: words };
+  };
+  Harfiyen.prototype._analyze = function (text, force) {
     var toks = [], keys = [], m, i;
     WORD.lastIndex = 0;
     while ((m = WORD.exec(text)) !== null) { toks.push([m.index, m.index + m[0].length, m[0]]); keys.push(keyOf(m[0])); }
@@ -358,6 +402,8 @@
         var known = this.known.has(key);
         if (!known && w.length > 1 && allUpper(w)) {
           /* unknown word in capitals: an abbreviation or a code, leave it */
+        } else if (!known && ENGLISH_LOOK.test(key)) {
+          /* unknown word that looks English: leave it */
         } else {
           form = this._pattern(key);
           if (!known) { unsure = true; if (form !== key) alts = [key]; }
