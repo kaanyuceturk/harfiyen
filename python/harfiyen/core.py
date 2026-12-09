@@ -18,6 +18,7 @@ VOWELS = 'aeıioöuü'
 APOS = ("'", '’', '‘', 'ʼ')
 SPACES = ' \t\r\n\u00a0'
 CLOSERS = '"\'”’)]»'
+QUOTE_ENDS = '"”»'
 FOREIGN_LETTERS = frozenset('qwx')
 # frequent English words that are not Turkish words: a sentence where they are a quarter of the words is left alone
 ENGLISH = frozenset('the and of to for with this that are was you have from by or we they his will would what which there '
@@ -87,8 +88,11 @@ def digit_class(num):
 
 def glued_stem(text, toks, i):
     """Token i written right after an apostrophe: ('word', None) if it hangs on the previous token,
-    ('num', digit_class) if it hangs on a number, else None."""
+    ('num', digit_class) if it hangs on a number, else None. A suffix written right after a closing quote
+    ('"son arzu"su') also hangs on the word before the quote."""
     s = toks[i][0]
+    if s >= 2 and text[s - 1] in QUOTE_ENDS and i > 0 and toks[i - 1][1] == s - 1:
+        return ('word', None)
     if s < 2 or text[s - 1] not in APOS:
         return None
     if i > 0 and toks[i - 1][1] == s - 1:

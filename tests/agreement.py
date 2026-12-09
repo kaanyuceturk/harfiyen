@@ -17,7 +17,7 @@ NO_DOTLESS = str.maketrans('ıİ', 'iI')
 _, td, _ = tatoeba_split(W); _, nd = news_split(W)
 src = list(ud(W, ['boun-dev', 'imst-dev'])) + td + nd
 rng.shuffle(src)
-extras = [' www.ornek.com.tr ', ' ali@ornek.com ', " 2024'un ", " ABD'nin ", ' T.C. ', ' (cok) ', ' "isik" ', '\n', ' 😀 ', ' café ', ' ISIK ', " 5'i "]
+extras = [' www.ornek.com.tr ', ' ali@ornek.com ', " 2024'un ", " ABD'nin ", ' T.C. ', ' (cok) ', ' "isik" ', ' "son arzu"su ', ' «kitap»tan ', '\n', ' 😀 ', ' café ', ' ISIK ', " 5'i "]
 inputs = []
 for i, s in enumerate(src[:N]):
     m = i % 8

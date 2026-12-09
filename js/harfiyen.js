@@ -13,6 +13,7 @@
   var APOS = "'’‘ʼ";
   var SPACES = ' \t\r\n\u00a0';
   var CLOSERS = '"\'”’)]»';
+  var QUOTE_ENDS = '"”»';
   var FOREIGN_LETTERS = 'qwx';
   /* frequent English words that are not Turkish words: a sentence where they are a quarter of the words is left alone */
   var ENGLISH = new Set(('the and of to for with this that are was you have from by or we they his will would what which there ' +
@@ -61,6 +62,8 @@
   }
   function gluedStem(text, toks, i) {
     var s = toks[i][0];
+    /* a suffix written right after a closing quote ('"son arzu"su') also hangs on the word before the quote */
+    if (s >= 2 && QUOTE_ENDS.indexOf(text[s - 1]) >= 0 && i > 0 && toks[i - 1][1] === s - 1) return ['word', null];
     if (s < 2 || APOS.indexOf(text[s - 1]) < 0) return null;
     if (i > 0 && toks[i - 1][1] === s - 1) return ['word', null];
     var j = s - 1;
