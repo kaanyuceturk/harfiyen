@@ -1,7 +1,8 @@
 """Prove the Python and JavaScript ports give identical output on many generated inputs.
 Usage: python3 -I tests/agreement.py <workdir> [n=30000]     (needs node; corpora from <workdir>, see bench/README.md)
 Inputs: dev sentences stripped of diacritics, the same sentences untouched, half-stripped, upper-cased,
-and sentences with web addresses / numbers / odd punctuation mixed in."""
+sentences with web addresses / numbers / odd punctuation mixed in, and sentences typed on keyboards that lack
+some Turkish letters."""
 import json, os, random, subprocess, sys, tempfile
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.join(ROOT, 'tools')); sys.path.insert(0, os.path.join(ROOT, 'python'))
@@ -11,20 +12,24 @@ from harfiyen.core import Harfiyen
 W = sys.argv[1]
 N = int(sys.argv[2]) if len(sys.argv) > 2 else 30000
 rng = random.Random(3)
+GERMAN = str.maketrans('çğışÇĞİŞ', 'cgisCGIS')     # a keyboard with ö ü but no ç ğ ı ş
+NO_DOTLESS = str.maketrans('ıİ', 'iI')
 _, td, _ = tatoeba_split(W); _, nd = news_split(W)
 src = list(ud(W, ['boun-dev', 'imst-dev'])) + td + nd
 rng.shuffle(src)
 extras = [' www.ornek.com.tr ', ' ali@ornek.com ', " 2024'un ", " ABD'nin ", ' T.C. ', ' (cok) ', ' "isik" ', '\n', ' 😀 ', ' café ', ' ISIK ', " 5'i "]
 inputs = []
 for i, s in enumerate(src[:N]):
-    m = i % 6
+    m = i % 8
     if m == 0: t = asciify(s)
     elif m == 1: t = s
     elif m == 2: t = ' '.join(asciify(w) if rng.random() < 0.5 else w for w in s.split(' '))
     elif m == 3: t = asciify(s).upper()
     elif m == 4:
         ws = asciify(s).split(' '); ws.insert(rng.randrange(len(ws) + 1), rng.choice(extras).strip() or '\n'); t = ' '.join(ws)
-    else: t = asciify(s) + ' ' + asciify(src[(i * 7) % len(src)])
+    elif m == 5: t = asciify(s) + ' ' + asciify(src[(i * 7) % len(src)])
+    elif m == 6: t = s.translate(GERMAN)
+    else: t = s.translate(NO_DOTLESS)
     inputs.append(t)
 h = Harfiyen()
 py = []

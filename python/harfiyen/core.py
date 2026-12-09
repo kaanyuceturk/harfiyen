@@ -37,6 +37,8 @@ UPCHAR.update({'i': 'İ', 'ı': 'I', 'ç': 'Ç', 'ğ': 'Ğ', 'ö': 'Ö', 'ş': '
 # left context of the pattern table: letters carrying a diacritic are written as upper-case ASCII
 _PAT_LEFT = {'ç': 'C', 'ğ': 'G', 'ı': 'I', 'ö': 'O', 'ş': 'S', 'ü': 'U'}
 _TOGGLE = {'c': 'ç', 'g': 'ğ', 'i': 'ı', 'o': 'ö', 's': 'ş', 'u': 'ü'}
+# the six Turkish letters, each with the characters that show the writer can type it
+_KEYS_OF = {'ç': 'çÇ', 'ğ': 'ğĞ', 'ı': 'ıİ', 'ö': 'öÖ', 'ş': 'şŞ', 'ü': 'üÜ'}
 
 _DOMAIN = re.compile(r'^[A-Za-z0-9_.-]+\.(com|net|org|edu|gov|io|tr|co|info|biz|me|app|dev|ai|de|uk|ru|fr|eu|tv)(\.[A-Za-z]{2})?([/:?#].*)?$', re.I)
 _DOTTED = re.compile(r'^[^\W\d_]{1,2}(\.[^\W\d_]{1,2})+\.?[,;:!?)]*$')
@@ -47,6 +49,8 @@ DATA_FILE = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'harfiyen-d
 
 _FOLD_T = str.maketrans(FOLD)
 _LOWER_T = str.maketrans(LOWER)
+# every Turkish letter replaced by the plain letter of an English keyboard, case kept
+_PLAIN_T = str.maketrans('çğıöşüÇĞİÖŞÜâîûÂÎÛ', 'cgiosuCGIOSUaiuAIU')
 
 
 def key_of(word):
@@ -436,7 +440,46 @@ class Harfiyen:
                 prev_form = form
             else:
                 prev_form = tr_lower(w)
+        if not force:
+            words = self._partial(text, out, words)
         return ''.join(out), words
+
+    def _partial(self, text, out, words):
+        """Text typed on a keyboard that lacks some Turkish letters (a German keyboard has ö ü but no ç ğ ı ş):
+        restore the text as if typed in plain letters, and where that changes a letter whose Turkish twin the
+        writer never typed anywhere, take the change; every letter the writer did type stays as typed."""
+        folded = text.translate(_PLAIN_T)
+        if folded == text:
+            return words
+        _, cand = self.analyze(folded)
+        want = set()
+        for x in cand:
+            if not x['unsure']:
+                s, r = x['start'], x['restored']
+                for k in range(len(r)):
+                    if r[k] != text[s + k] and text[s + k] == folded[s + k]:
+                        want.add(_TOGGLE[FOLD[r[k]]])
+        missing = {c for c in want if not any(t in text for t in _KEYS_OF[c])}
+        if not missing:
+            return words
+        by_start = {x['start']: x for x in words}
+        for x in cand:
+            s, e, r = x['start'], x['end'], x['restored']
+            free = [text[k] == folded[k] and _TOGGLE.get(FOLD.get(text[k], text[k])) in missing for k in range(s, e)]
+            cur = out[s:e]
+            new = [r[k] if free[k] else cur[k] for k in range(e - s)]
+            if new == cur:
+                continue
+            out[s:e] = new
+            new = ''.join(new)
+            low = tr_lower(new)
+            alts = []
+            for a in x['alternatives']:
+                m = ''.join(a[k] if free[k] else low[k] for k in range(e - s))
+                if m != low and m not in alts:
+                    alts.append(m)
+            by_start[s] = {'start': s, 'end': e, 'original': text[s:e], 'restored': new, 'unsure': x['unsure'], 'alternatives': alts}
+        return [by_start[k] for k in sorted(by_start)]
 
     def restore(self, text, force=False):
         return self.analyze(text, force)[0]

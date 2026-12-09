@@ -153,6 +153,18 @@
   {
    "in": "G. Saray 3. golu atti",
    "out": "G. Saray 3. golü attı"
+  },
+  {
+   "in": "Ich habe Türkce gelernt, bu cok güzel bir dil ve ögrenmesi kolay degil.",
+   "out": "Ich habe Türkçe gelernt, bu çok güzel bir dil ve öğrenmesi kolay değil."
+  },
+  {
+   "in": "Bugün Istanbul’da hava çok güzel, aksam disari çikalim.",
+   "out": "Bugün İstanbul’da hava çok güzel, akşam dışarı çıkalım."
+  },
+  {
+   "in": "Bugün hava çok güzel, dışarı çıkalım mı?",
+   "out": "Bugün hava çok güzel, dışarı çıkalım mı?"
   }
  ]
 }

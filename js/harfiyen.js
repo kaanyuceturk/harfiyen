@@ -29,6 +29,11 @@
   for (var k3 in up) UPCHAR[k3] = up[k3];
   var PAT_LEFT = { 'ç': 'C', 'ğ': 'G', 'ı': 'I', 'ö': 'O', 'ş': 'S', 'ü': 'U' };
   var TOGGLE = { 'c': 'ç', 'g': 'ğ', 'i': 'ı', 'o': 'ö', 's': 'ş', 'u': 'ü' };
+  /* the six Turkish letters, each with the characters that show the writer can type it */
+  var KEYS_OF = { 'ç': 'çÇ', 'ğ': 'ğĞ', 'ı': 'ıİ', 'ö': 'öÖ', 'ş': 'şŞ', 'ü': 'üÜ' };
+  /* every Turkish letter replaced by the plain letter of an English keyboard, case kept */
+  var PLAIN = {};
+  (function () { var a = 'çğıöşüÇĞİÖŞÜâîûÂÎÛ', b = 'cgiosuCGIOSUaiuAIU'; for (var i = 0; i < a.length; i++) PLAIN[a[i]] = b[i]; })();
   var DOMAIN = /^[A-Za-z0-9_.-]+\.(com|net|org|edu|gov|io|tr|co|info|biz|me|app|dev|ai|de|uk|ru|fr|eu|tv)(\.[A-Za-z]{2})?([\/:?#].*)?$/i;
   var DOTTED = /^\p{L}{1,2}(\.\p{L}{1,2})+\.?[,;:!?)]*$/u;
   var CHUNK = /\S+/g;
@@ -351,7 +356,46 @@
         prevForm = trLower(w);
       }
     }
+    if (!force) words = this._partial(text, out, words);
     return { text: out.join(''), words: words };
+  };
+  /* Text typed on a keyboard that lacks some Turkish letters (a German keyboard has ö ü but no ç ğ ı ş):
+   * restore the text as if typed in plain letters, and where that changes a letter whose Turkish twin the
+   * writer never typed anywhere, take the change; every letter the writer did type stays as typed. */
+  Harfiyen.prototype._partial = function (text, out, words) {
+    var folded = mapChars(text, PLAIN);
+    if (folded === text) return words;
+    var cand = this.analyze(folded).words, want = {}, i, k, x, s, r;
+    for (i = 0; i < cand.length; i++) {
+      x = cand[i];
+      if (x.unsure) continue;
+      s = x.start; r = x.restored;
+      for (k = 0; k < r.length; k++) if (r[k] !== text[s + k] && text[s + k] === folded[s + k]) want[TOGGLE[FOLD[r[k]]]] = true;
+    }
+    var missing = {}, any = false;
+    for (var c in want) if (!hasAny(text, KEYS_OF[c])) { missing[c] = true; any = true; }
+    if (!any) return words;
+    var byStart = new Map();
+    for (i = 0; i < words.length; i++) byStart.set(words[i].start, words[i]);
+    for (i = 0; i < cand.length; i++) {
+      x = cand[i]; s = x.start; r = x.restored;
+      var e = x.end, free = [], cur = out.slice(s, e).join(''), nw = '';
+      for (k = s; k < e; k++) {
+        var t = text[k];
+        free.push(t === folded[k] && missing[TOGGLE[FOLD[t] !== undefined ? FOLD[t] : t]] === true);
+        nw += free[k - s] ? r[k - s] : out[k];
+      }
+      if (nw === cur) continue;
+      for (k = 0; k < nw.length; k++) out[s + k] = nw[k];
+      var lowNw = trLower(nw), alts = [];
+      for (var a = 0; a < x.alternatives.length; a++) {
+        var alt = x.alternatives[a], mm = '';
+        for (k = 0; k < e - s; k++) mm += free[k] ? alt[k] : lowNw[k];
+        if (mm !== lowNw && alts.indexOf(mm) < 0) alts.push(mm);
+      }
+      byStart.set(s, { start: s, end: e, original: text.slice(s, e), restored: nw, unsure: x.unsure, alternatives: alts });
+    }
+    return Array.from(byStart.keys()).sort(function (p, q) { return p - q; }).map(function (p) { return byStart.get(p); });
   };
   Harfiyen.prototype.restore = function (text, force) { return this.analyze(text, force).text; };
 
