@@ -67,6 +67,7 @@ _FOLD_T = str.maketrans(FOLD)
 _LOWER_T = str.maketrans(LOWER)
 # every Turkish letter replaced by the plain letter of an English keyboard, case kept
 _LOWER_LETTERS = frozenset('abcdefghijklmnopqrstuvwxyzçğıöşüâîû')
+_CIRC_T = str.maketrans('âîû', 'aiu')
 _PLAIN_T = str.maketrans('çğıöşüÇĞİÖŞÜâîûÂÎÛ', 'cgiosuCGIOSUaiuAIU')
 
 
@@ -279,6 +280,9 @@ class Harfiyen:
             self.ctx[key_of(forms[0])] = [forms, meta[p:p + n], meta[p + n], off, meta[p + n + 1], None]
             off += meta[p + n + 1]
             p += n + 2
+        # opt-in circumflex mode: plain lower-case form -> form with â î û
+        self.circ = {f.translate(_CIRC_T): f for f in unpack_words(data.get('circ', ''))}
+        self.circ_ask = {f.translate(_CIRC_T): f for f in unpack_words(data.get('circ_ask', ''))}
         b = data['bloom']
         self.known = Bloom(b['m'], b['k'], base64.b64decode(b['bits']))
         self.unsure_margin = data['unsure_margin']
@@ -399,21 +403,21 @@ class Harfiyen:
         return r
 
     # ---- main
-    def analyze(self, text, force=False):
+    def analyze(self, text, force=False, circumflex=False):
         """Returns (restored_text, words). words: one dict per changed or unsure word:
         start, end, original, restored, unsure (bool), alternatives (other spellings, lower-case)."""
         # a word broken at a line end ("duzel-\ntilmis", as in text copied from a PDF) is restored as one word
         cut = [j for j in range(1, len(text) - 2) if text[j] == '-' and text[j + 1] == '\n'
                and text[j - 1] in _LOWER_LETTERS and text[j + 2] in _LOWER_LETTERS]
         if not cut:
-            return self._analyze(text, force)
+            return self._analyze(text, force, circumflex)
         pos = []
         prev = 0
         for j in cut:
             pos.extend(range(prev, j))
             prev = j + 2
         pos.extend(range(prev, len(text)))
-        joined, jw = self._analyze(''.join(text[p] for p in pos), force)
+        joined, jw = self._analyze(''.join(text[p] for p in pos), force, circumflex)
         out = list(text)
         for j, ch in enumerate(joined):
             out[pos[j]] = ch
@@ -435,7 +439,7 @@ class Harfiyen:
             words.append(dict(x, start=s, end=e, original=text[s:e], restored=''.join(out[s:e]), alternatives=alts))
         return ''.join(out), words
 
-    def _analyze(self, text, force):
+    def _analyze(self, text, force, circumflex):
         toks = [(m.start(), m.end(), m.group()) for m in WORD.finditer(text)]
         keys = [key_of(w) for _, _, w in toks]
         sents = sentences(text, toks)
@@ -447,6 +451,7 @@ class Harfiyen:
                 lo_of[j] = a
                 hi_of[j] = b
         skips = self._skip_spans(text)
+        plain = []                      # tokens that are Turkish words (not skipped, not foreign)
         si = 0
         out = list(text)
         words = []
@@ -462,6 +467,8 @@ class Harfiyen:
             skipped = si < len(skips) and skips[si][0] <= s
             dotted = skipped and skips[si][2] == 1 and seg[i] == 0 and not force
             foreign = (s > 0 and text[s - 1].isalpha()) or (e < ntext and text[e].isalpha())
+            if not (skipped or foreign or seg[i] == 2):
+                plain.append(i)
             if dotted:
                 # a capital initial inside "A.S." or "S.U.K." may stand for Ç İ Ö Ş Ü: marked for a look;
                 # the two abbreviations of _DOTTED_TR are restored (still marked: they can be a person's initials)
@@ -522,7 +529,35 @@ class Harfiyen:
                 prev_form = tr_lower(w)
         if not force:
             words = self._partial(text, out, words)
+        if circumflex:
+            words = self._circumflex(toks, plain, out, words)
         return ''.join(out), words
+
+    def _circumflex(self, toks, plain, out, words):
+        """Opt-in: write â î û where careful writers do (hâlâ, kâğıt, askerî); where the plain spelling is also
+        a different word (hala, kar) the circumflex form is only offered as an alternative."""
+        by_start = {x['start']: x for x in words}
+        for i in plain:
+            s, e, w = toks[i]
+            cur = ''.join(out[s:e])
+            low = tr_lower(cur)
+            f = self.circ.get(low)
+            ask = self.circ_ask.get(low) if f is None else None
+            if f is None and ask is None:
+                continue
+            x = by_start.get(s)
+            if x is None:
+                x = by_start[s] = {'start': s, 'end': e, 'original': w, 'restored': cur, 'unsure': False, 'alternatives': []}
+            if f is not None:
+                new = recase(cur, f)
+                out[s:e] = new
+                x['restored'] = new
+                x['alternatives'] = [a for a in x['alternatives'] if a != f] + ([] if low in x['alternatives'] else [low])
+            else:
+                x['unsure'] = True
+                if ask not in x['alternatives']:
+                    x['alternatives'] = x['alternatives'] + [ask]
+        return [by_start[k] for k in sorted(by_start)]
 
     def _partial(self, text, out, words):
         """Text typed on a keyboard that lacks some Turkish letters (a German keyboard has ö ü but no ç ğ ı ş):
@@ -561,5 +596,5 @@ class Harfiyen:
             by_start[s] = {'start': s, 'end': e, 'original': text[s:e], 'restored': new, 'unsure': x['unsure'], 'alternatives': alts}
         return [by_start[k] for k in sorted(by_start)]
 
-    def restore(self, text, force=False):
-        return self.analyze(text, force)[0]
+    def restore(self, text, force=False, circumflex=False):
+        return self.analyze(text, force, circumflex)[0]

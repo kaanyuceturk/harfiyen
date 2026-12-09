@@ -9,7 +9,7 @@ var base = new harfiyen.Harfiyen();
 vec.forEach(function (v) {
   var h = base;
   if (v.words) { h = new harfiyen.Harfiyen(); h.addWords(v.words); }
-  assert.strictEqual(h.restore(v.in, !!v.force), v.out, v.in);
+  assert.strictEqual(h.restore(v.in, !!v.force, !!v.circumflex), v.out, v.in);
 });
 var t = "Su kitabi bana ver, cunku 2024'un sonu geldi.";
 var r = base.analyze(t);

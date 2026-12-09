@@ -181,6 +181,11 @@
   {
    "in": "Bu metin duzel-\ntilmis ve overfitting gozlendi.",
    "out": "Bu metin düzel-\ntilmiş ve overfitting gözlendi."
+  },
+  {
+   "in": "Kagit ve ruzgar hikayesi, milli bir dukkan.",
+   "out": "Kâğıt ve rüzgâr hikâyesi, millî bir dükkân.",
+   "circumflex": true
   }
  ]
 }

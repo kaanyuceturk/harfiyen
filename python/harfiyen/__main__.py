@@ -1,4 +1,4 @@
-"""Command line: python -m harfiyen [--force] [--mark] [--words FILE] [text ...]   (reads standard input when no text is given)"""
+"""Command line: python -m harfiyen [--force] [--mark] [--circumflex] [--words FILE] [text ...]   (reads standard input when no text is given)"""
 import argparse
 import sys
 
@@ -10,6 +10,7 @@ def main(argv=None):
     ap.add_argument('text', nargs='*', help='text to restore (default: read standard input)')
     ap.add_argument('--force', action='store_true', help='also restore sentences that already contain Turkish letters')
     ap.add_argument('--mark', action='store_true', help='put a ? after every word the tool is unsure about')
+    ap.add_argument('--circumflex', action='store_true', help='write â î û where careful writers do (hâlâ, kâğıt, askerî)')
     ap.add_argument('--words', metavar='FILE', help='personal dictionary: one word per line, always written that way')
     a = ap.parse_args(argv)
     h = Harfiyen()
@@ -18,7 +19,7 @@ def main(argv=None):
             h.add_words(f.read().split('\n'))
 
     def do(t):
-        out, words = h.analyze(t, a.force)
+        out, words = h.analyze(t, a.force, a.circumflex)
         if a.mark:
             for w in reversed(words):
                 if w['unsure']:

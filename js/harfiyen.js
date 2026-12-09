@@ -31,6 +31,7 @@
   var PAT_LEFT = { 'ç': 'C', 'ğ': 'G', 'ı': 'I', 'ö': 'O', 'ş': 'S', 'ü': 'U' };
   var TOGGLE = { 'c': 'ç', 'g': 'ğ', 'i': 'ı', 'o': 'ö', 's': 'ş', 'u': 'ü' };
   /* the six Turkish letters, each with the characters that show the writer can type it */
+  var CIRC_PLAIN = { 'â': 'a', 'î': 'i', 'û': 'u' };
   var KEYS_OF = { 'ç': 'çÇ', 'ğ': 'ğĞ', 'ı': 'ıİ', 'ö': 'öÖ', 'ş': 'şŞ', 'ü': 'üÜ' };
   /* every Turkish letter replaced by the plain letter of an English keyboard, case kept */
   var PLAIN = {};
@@ -229,6 +230,11 @@
       off += meta[mp + n + 1];
       mp += n + 2;
     }
+    /* opt-in circumflex mode: plain lower-case form -> form with â î û */
+    this.circ = new Map(); this.circAsk = new Map();
+    var cl = unpackWords(data.circ || ''), ca = unpackWords(data.circ_ask || '');
+    for (i = 0; i < cl.length; i++) this.circ.set(mapChars(cl[i], CIRC_PLAIN), cl[i]);
+    for (i = 0; i < ca.length; i++) this.circAsk.set(mapChars(ca[i], CIRC_PLAIN), ca[i]);
     this.known = new Bloom(data.bloom.m, data.bloom.k, b64decode(data.bloom.bits));
     this.unsureMargin = data.unsure_margin;
     this.user = new Map();
@@ -323,18 +329,18 @@
 
   /* Returns {text, words}. words: one entry per changed or unsure word:
    * {start, end, original, restored, unsure, alternatives}. */
-  Harfiyen.prototype.analyze = function (text, force) {
+  Harfiyen.prototype.analyze = function (text, force, circumflex) {
     /* a word broken at a line end ("duzel-\ntilmis", as in text copied from a PDF) is restored as one word */
     var cut = [], j, k;
     for (j = 1; j < text.length - 2; j++) {
       if (text[j] === '-' && text[j + 1] === '\n' && LOWER_LETTERS.indexOf(text[j - 1]) >= 0 && LOWER_LETTERS.indexOf(text[j + 2]) >= 0) cut.push(j);
     }
-    if (!cut.length) return this._analyze(text, force);
+    if (!cut.length) return this._analyze(text, force, circumflex);
     var pos = [], prev = 0, joined = '';
     for (j = 0; j < cut.length; j++) { for (k = prev; k < cut[j]; k++) pos.push(k); prev = cut[j] + 2; }
     for (k = prev; k < text.length; k++) pos.push(k);
     for (j = 0; j < pos.length; j++) joined += text[pos[j]];
-    var r = this._analyze(joined, force), out = text.split(''), words = [];
+    var r = this._analyze(joined, force, circumflex), out = text.split(''), words = [];
     for (j = 0; j < r.text.length; j++) out[pos[j]] = r.text[j];
     for (j = 0; j < r.words.length; j++) {
       var x = r.words[j], s = pos[x.start], e = pos[x.end - 1] + 1, inner = pos.slice(x.start, x.end), alts = [];
@@ -347,14 +353,14 @@
     }
     return { text: out.join(''), words: words };
   };
-  Harfiyen.prototype._analyze = function (text, force) {
+  Harfiyen.prototype._analyze = function (text, force, circumflex) {
     var toks = [], keys = [], m, i;
     WORD.lastIndex = 0;
     while ((m = WORD.exec(text)) !== null) { toks.push([m.index, m.index + m[0].length, m[0]]); keys.push(keyOf(m[0])); }
     var sents = sentences(text, toks), seg = [], loOf = [], hiOf = [];
     if (force) for (i = 0; i < toks.length; i++) seg.push(0); else seg = segments(toks, keys, sents);
     for (i = 0; i < sents.length; i++) for (var t2 = sents[i][0]; t2 < sents[i][1]; t2++) { loOf.push(sents[i][0]); hiOf.push(sents[i][1]); }
-    var skips = skipSpans(text), si = 0;
+    var skips = skipSpans(text), si = 0, plain = [];   /* plain: tokens that are Turkish words (not skipped, not foreign) */
     var out = text.split(''), words = [], prevForm = null, ntext = text.length;
     for (i = 0; i < toks.length; i++) {
       var s = toks[i][0], e = toks[i][1], w = toks[i][2], key = keys[i];
@@ -363,6 +369,7 @@
       var skipped = si < skips.length && skips[si][0] <= s;
       var dotted = skipped && skips[si][2] === 1 && seg[i] === 0 && !force;
       var foreign = (s > 0 && isAlpha(text[s - 1])) || (e < ntext && isAlpha(text[e]));
+      if (!(skipped || foreign || seg[i] === 2)) plain.push(i);
       if (dotted) {
         /* a capital initial inside "A.S." or "S.U.K." may stand for Ç İ Ö Ş Ü: marked for a look; */
         /* the two abbreviations of DOTTED_TR are restored (still marked: they can be a person's initials) */
@@ -419,7 +426,32 @@
       }
     }
     if (!force) words = this._partial(text, out, words);
+    if (circumflex) words = this._circumflex(toks, plain, out, words);
     return { text: out.join(''), words: words };
+  };
+  /* Opt-in: write â î û where careful writers do (hâlâ, kâğıt, askerî); where the plain spelling is also
+   * a different word (hala, kar) the circumflex form is only offered as an alternative. */
+  Harfiyen.prototype._circumflex = function (toks, plain, out, words) {
+    var byStart = new Map(), i, k;
+    for (i = 0; i < words.length; i++) byStart.set(words[i].start, words[i]);
+    for (var n = 0; n < plain.length; n++) {
+      var t = toks[plain[n]], s = t[0], e = t[1], cur = out.slice(s, e).join(''), low = trLower(cur);
+      var f = this.circ.get(low), ask = f === undefined ? this.circAsk.get(low) : undefined;
+      if (f === undefined && ask === undefined) continue;
+      var x = byStart.get(s);
+      if (x === undefined) { x = { start: s, end: e, original: t[2], restored: cur, unsure: false, alternatives: [] }; byStart.set(s, x); }
+      if (f !== undefined) {
+        var nw = recase(cur, f);
+        for (k = 0; k < nw.length; k++) out[s + k] = nw[k];
+        x.restored = nw;
+        var had = x.alternatives.indexOf(low) >= 0;
+        x.alternatives = x.alternatives.filter(function (a) { return a !== f; }).concat(had ? [] : [low]);
+      } else {
+        x.unsure = true;
+        if (x.alternatives.indexOf(ask) < 0) x.alternatives = x.alternatives.concat([ask]);
+      }
+    }
+    return Array.from(byStart.keys()).sort(function (p, q) { return p - q; }).map(function (p) { return byStart.get(p); });
   };
   /* Text typed on a keyboard that lacks some Turkish letters (a German keyboard has ö ü but no ç ğ ı ş):
    * restore the text as if typed in plain letters, and where that changes a letter whose Turkish twin the
@@ -459,7 +491,7 @@
     }
     return Array.from(byStart.keys()).sort(function (p, q) { return p - q; }).map(function (p) { return byStart.get(p); });
   };
-  Harfiyen.prototype.restore = function (text, force) { return this.analyze(text, force).text; };
+  Harfiyen.prototype.restore = function (text, force, circumflex) { return this.analyze(text, force, circumflex).text; };
 
   function defaultData() {
     if (root && root.HARFIYEN_DATA) return root.HARFIYEN_DATA;
@@ -472,8 +504,8 @@
     Harfiyen: Harfiyen,
     keyOf: keyOf,
     recase: recase,
-    restore: function (text, force) { return engine().restore(text, force); },
-    analyze: function (text, force) { return engine().analyze(text, force); }
+    restore: function (text, force, circumflex) { return engine().restore(text, force, circumflex); },
+    analyze: function (text, force, circumflex) { return engine().analyze(text, force, circumflex); }
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.harfiyen = api;
 })(typeof globalThis !== 'undefined' ? globalThis : this);

@@ -15,7 +15,7 @@ class Vectors(unittest.TestCase):
             h = base
             if v.get('words'):
                 h = Harfiyen(); h.add_words(v['words'])
-            self.assertEqual(h.restore(v['in'], v.get('force', False)), v['out'], v['in'])
+            self.assertEqual(h.restore(v['in'], v.get('force', False), v.get('circumflex', False)), v['out'], v['in'])
 
     def test_length_and_positions(self):
         h = Harfiyen()
