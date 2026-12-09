@@ -236,7 +236,8 @@
     for (i = 0; i < cl.length; i++) this.circ.set(mapChars(cl[i], CIRC_PLAIN), cl[i]);
     for (i = 0; i < ca.length; i++) this.circAsk.set(mapChars(ca[i], CIRC_PLAIN), ca[i]);
     this.known = new Bloom(data.bloom.m, data.bloom.k, b64decode(data.bloom.bits));
-    this.unsureMargin = data.unsure_margin;
+    this.unsureMargin = data.unsure_margin;                  /* raise it (e.g. double) to mark more words ("strict") */
+    this.doubtMargin = Math.floor(data.unsure_margin / 4);   /* below this a context choice is close to a coin flip */
     this.user = new Map();
     this.cache = new Map();
   }
@@ -328,7 +329,7 @@
   };
 
   /* Returns {text, words}. words: one entry per changed or unsure word:
-   * {start, end, original, restored, unsure, alternatives}. */
+   * {start, end, original, restored, unsure, level (0 = not marked, 1 = worth a look, 2 = close to a coin flip), alternatives}. */
   Harfiyen.prototype.analyze = function (text, force, circumflex) {
     /* a word broken at a line end ("duzel-\ntilmis", as in text copied from a PDF) is restored as one word */
     var cut = [], j, k;
@@ -349,7 +350,7 @@
         for (var p = s; p < e; p++) { if (inner[q] === p) { b += x.alternatives[a][q]; q++; } else b += text[p]; }
         alts.push(b);
       }
-      words.push({ start: s, end: e, original: text.slice(s, e), restored: out.slice(s, e).join(''), unsure: x.unsure, alternatives: alts });
+      words.push({ start: s, end: e, original: text.slice(s, e), restored: out.slice(s, e).join(''), unsure: x.unsure, level: x.level, alternatives: alts });
     }
     return { text: out.join(''), words: words };
   };
@@ -364,7 +365,7 @@
     var out = text.split(''), words = [], prevForm = null, ntext = text.length;
     for (i = 0; i < toks.length; i++) {
       var s = toks[i][0], e = toks[i][1], w = toks[i][2], key = keys[i];
-      var form = null, unsure = false, alts = [];
+      var form = null, unsure = false, level = 1, alts = [];
       while (si < skips.length && skips[si][1] <= s) si++;
       var skipped = si < skips.length && skips[si][0] <= s;
       var dotted = skipped && skips[si][2] === 1 && seg[i] === 0 && !force;
@@ -377,6 +378,7 @@
           var da = skips[si][0], fix = DOTTED_TR[text.slice(da, skips[si][1]).replace(/[.,;:!?)]+$/, '')];
           form = trLower(fix !== undefined ? fix[s - da] : w);
           unsure = true;
+          level = 2;
           alts = [form !== key ? key : TOGGLE[key]];
         }
       } else if (skipped || foreign || seg[i] === 2 || hasAny(w, TR_CHARS) || !hasAny(key, AMBIGUOUS) || hasAny(key, FOREIGN_LETTERS)) {
@@ -395,6 +397,7 @@
         if (INITIALS.indexOf(w) >= 0 && e < ntext && text[e] === '.') {
           form = trLower(w);
           unsure = true;
+          level = 2;
           alts = [form === key ? TOGGLE[key] : key];
         }
       } else if (this.ctx.has(key)) {
@@ -402,6 +405,7 @@
         var ch = this._choose(key, features(text, toks, keys, i, i > loOf[i] ? prevForm : null, loOf[i], hiOf[i]));
         form = forms[ch[0]];
         unsure = ch[1] < this.unsureMargin;
+        if (ch[1] < this.doubtMargin) level = 2;
         for (var j = 0; j < forms.length; j++) if (j !== ch[0]) alts.push(forms[j]);
       } else if (this.exceptions.has(key)) {
         form = this.exceptions.get(key);
@@ -418,7 +422,7 @@
       }
       if (form !== null && form.length === e - s) {
         var nw = recase(w, form);
-        if (nw !== w || unsure) words.push({ start: s, end: e, original: w, restored: nw, unsure: unsure, alternatives: alts });
+        if (nw !== w || unsure) words.push({ start: s, end: e, original: w, restored: nw, unsure: unsure, level: unsure ? level : 0, alternatives: alts });
         for (var c = 0; c < nw.length; c++) out[s + c] = nw[c];
         prevForm = form;
       } else {
@@ -439,7 +443,7 @@
       var f = this.circ.get(low), ask = f === undefined ? this.circAsk.get(low) : undefined;
       if (f === undefined && ask === undefined) continue;
       var x = byStart.get(s);
-      if (x === undefined) { x = { start: s, end: e, original: t[2], restored: cur, unsure: false, alternatives: [] }; byStart.set(s, x); }
+      if (x === undefined) { x = { start: s, end: e, original: t[2], restored: cur, unsure: false, level: 0, alternatives: [] }; byStart.set(s, x); }
       if (f !== undefined) {
         var nw = recase(cur, f);
         for (k = 0; k < nw.length; k++) out[s + k] = nw[k];
@@ -448,6 +452,7 @@
         x.alternatives = x.alternatives.filter(function (a) { return a !== f; }).concat(had ? [] : [low]);
       } else {
         x.unsure = true;
+        x.level = Math.max(x.level, 1);
         if (x.alternatives.indexOf(ask) < 0) x.alternatives = x.alternatives.concat([ask]);
       }
     }
@@ -487,7 +492,7 @@
         for (k = 0; k < e - s; k++) mm += free[k] ? alt[k] : lowNw[k];
         if (mm !== lowNw && alts.indexOf(mm) < 0) alts.push(mm);
       }
-      byStart.set(s, { start: s, end: e, original: text.slice(s, e), restored: nw, unsure: x.unsure, alternatives: alts });
+      byStart.set(s, { start: s, end: e, original: text.slice(s, e), restored: nw, unsure: x.unsure, level: x.level, alternatives: alts });
     }
     return Array.from(byStart.keys()).sort(function (p, q) { return p - q; }).map(function (p) { return byStart.get(p); });
   };

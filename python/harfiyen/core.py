@@ -285,7 +285,8 @@ class Harfiyen:
         self.circ_ask = {f.translate(_CIRC_T): f for f in unpack_words(data.get('circ_ask', ''))}
         b = data['bloom']
         self.known = Bloom(b['m'], b['k'], base64.b64decode(b['bits']))
-        self.unsure_margin = data['unsure_margin']
+        self.unsure_margin = data['unsure_margin']     # raise it (e.g. double) to mark more words ("strict")
+        self.doubt_margin = data['unsure_margin'] // 4   # below this a context choice is close to a coin flip
         self.user = {}
         self._cache = {}
 
@@ -405,7 +406,8 @@ class Harfiyen:
     # ---- main
     def analyze(self, text, force=False, circumflex=False):
         """Returns (restored_text, words). words: one dict per changed or unsure word:
-        start, end, original, restored, unsure (bool), alternatives (other spellings, lower-case)."""
+        start, end, original, restored, unsure (bool), level (0 = not marked, 1 = worth a look, 2 = close to a
+        coin flip), alternatives (other spellings, lower-case)."""
         # a word broken at a line end ("duzel-\ntilmis", as in text copied from a PDF) is restored as one word
         cut = [j for j in range(1, len(text) - 2) if text[j] == '-' and text[j + 1] == '\n'
                and text[j - 1] in _LOWER_LETTERS and text[j + 2] in _LOWER_LETTERS]
@@ -461,6 +463,7 @@ class Harfiyen:
             key = keys[i]
             form = None
             unsure = False
+            level = 1
             alts = []
             while si < len(skips) and skips[si][1] <= s:
                 si += 1
@@ -478,6 +481,7 @@ class Harfiyen:
                     fix = _DOTTED_TR.get(core_)
                     form = tr_lower(fix[s - a]) if fix else tr_lower(w)
                     unsure = True
+                    level = 2
                     alts = [key if form != key else _TOGGLE[key]]
             elif (skipped or foreign or seg[i] == 2 or any(c in TR_CHARS for c in w) or not any(c in AMBIGUOUS for c in key)
                     or any(c in FOREIGN_LETTERS for c in key)):
@@ -497,6 +501,7 @@ class Harfiyen:
                 if w in INITIALS and e < ntext and text[e] == '.':
                     form = tr_lower(w)
                     unsure = True
+                    level = 2
                     alts = [_TOGGLE[key] if form == key else key]
             elif key in self.ctx:
                 forms = self.ctx[key][0]
@@ -504,6 +509,8 @@ class Harfiyen:
                 best, margin = self._choose(key, features(text, toks, keys, i, prev_form if i > lo else None, lo, hi_of[i]))
                 form = forms[best]
                 unsure = margin < self.unsure_margin
+                if margin < self.doubt_margin:
+                    level = 2
                 alts = [f for j, f in enumerate(forms) if j != best]
             elif key in self.exceptions:
                 form = self.exceptions[key]
@@ -522,7 +529,8 @@ class Harfiyen:
             if form is not None and len(form) == e - s:
                 new = recase(w, form)
                 if new != w or unsure:
-                    words.append({'start': s, 'end': e, 'original': w, 'restored': new, 'unsure': unsure, 'alternatives': alts})
+                    words.append({'start': s, 'end': e, 'original': w, 'restored': new, 'unsure': unsure,
+                                  'level': level if unsure else 0, 'alternatives': alts})
                 out[s:e] = new
                 prev_form = form
             else:
@@ -547,7 +555,8 @@ class Harfiyen:
                 continue
             x = by_start.get(s)
             if x is None:
-                x = by_start[s] = {'start': s, 'end': e, 'original': w, 'restored': cur, 'unsure': False, 'alternatives': []}
+                x = by_start[s] = {'start': s, 'end': e, 'original': w, 'restored': cur, 'unsure': False, 'level': 0,
+                                   'alternatives': []}
             if f is not None:
                 new = recase(cur, f)
                 out[s:e] = new
@@ -555,6 +564,7 @@ class Harfiyen:
                 x['alternatives'] = [a for a in x['alternatives'] if a != f] + ([] if low in x['alternatives'] else [low])
             else:
                 x['unsure'] = True
+                x['level'] = max(x['level'], 1)
                 if ask not in x['alternatives']:
                     x['alternatives'] = x['alternatives'] + [ask]
         return [by_start[k] for k in sorted(by_start)]
@@ -593,7 +603,8 @@ class Harfiyen:
                 m = ''.join(a[k] if free[k] else low[k] for k in range(e - s))
                 if m != low and m not in alts:
                     alts.append(m)
-            by_start[s] = {'start': s, 'end': e, 'original': text[s:e], 'restored': new, 'unsure': x['unsure'], 'alternatives': alts}
+            by_start[s] = {'start': s, 'end': e, 'original': text[s:e], 'restored': new, 'unsure': x['unsure'],
+                           'level': x['level'], 'alternatives': alts}
         return [by_start[k] for k in sorted(by_start)]
 
     def restore(self, text, force=False, circumflex=False):

@@ -5,8 +5,8 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>harfiyen — Türkçe karakter düzeltici</title>
 <style>
-  :root { --bg:#f6f5f1; --card:#fff; --ink:#1d1d1f; --mute:#6b6b70; --line:#dcdad3; --accent:#0b6e4f; --chg:#e3f3ea; --uns:#b26a00; --unsbg:#fff3d6; }
-  @media (prefers-color-scheme: dark) { :root { --bg:#161617; --card:#222224; --ink:#f1f1f3; --mute:#9a9aa1; --line:#3a3a3e; --accent:#5fd0a5; --chg:#1d3a30; --uns:#ffc46b; --unsbg:#40321a; } }
+  :root { --bg:#f6f5f1; --card:#fff; --ink:#1d1d1f; --mute:#6b6b70; --line:#dcdad3; --accent:#0b6e4f; --chg:#e3f3ea; --uns:#b26a00; --unsbg:#fff3d6; --dbt:#c2410c; --dbtbg:#ffe1cc; }
+  @media (prefers-color-scheme: dark) { :root { --bg:#161617; --card:#222224; --ink:#f1f1f3; --mute:#9a9aa1; --line:#3a3a3e; --accent:#5fd0a5; --chg:#1d3a30; --uns:#ffc46b; --unsbg:#40321a; --dbt:#ff9a62; --dbtbg:#4a2615; } }
   * { box-sizing: border-box; }
   html { font: 17px/1.5 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
   body { margin: 0; background: var(--bg); color: var(--ink); padding: 20px max(16px, env(safe-area-inset-left)) 40px; }
@@ -24,6 +24,7 @@
   #out { white-space: pre-wrap; word-wrap: break-word; flex: 1; min-height: 200px; }
   #out .c { background: var(--chg); border-radius: 3px; }
   #out .u { background: var(--unsbg); border-bottom: 2px dotted var(--uns); border-radius: 3px; cursor: pointer; }
+  #out .u.d { background: var(--dbtbg); border-bottom: 2px solid var(--dbt); }   /* close to a coin flip: look at this one first */
   #out .u.s { background: transparent; }   /* an unsure word the user has already been to: only the dotted line stays */
   #out .c[data-i] { cursor: pointer; }
   #out span:focus { outline: 0; }
@@ -42,6 +43,7 @@
   #menu button:hover, #menu button:focus-visible { background: var(--line); outline: 0; }
   #menu .c { background: var(--chg); border-radius: 3px; }
   #menu .u { background: var(--unsbg); border-bottom: 2px dotted var(--uns); border-radius: 3px; }
+  #menu .u.d { background: var(--dbtbg); border-bottom: 2px solid var(--dbt); }
   /* After a spelling was chosen, a small tag hangs under the word for a few seconds: one press puts that spelling into the personal dictionary. */
   #always { position: absolute; z-index: 9; margin: 0; padding: 0 7px; font-size: .8rem; line-height: 1.5; color: var(--mute); background: var(--card); border: 1px solid var(--mute); border-radius: 6px; box-shadow: 0 3px 12px rgba(0,0,0,.22); white-space: nowrap; }
   #always[hidden] { display: none; }
@@ -80,10 +82,13 @@
     <button class="primary" id="copy">Kopyala</button>
     <button id="clear">Temizle</button>
     <label class="chk"><input type="checkbox" id="force"> Türkçe harfli cümleleri de düzelt</label>
+    <label class="chk" title="hâlâ, kâğıt, rüzgâr, millî: şapkalı yazılışı yaygın olan kelimeler şapkalı yazılır; hala/hâlâ gibi iki anlamlılar yalnızca sarıyla gösterilir"><input type="checkbox" id="circ"> Şapkalı harfler (hâlâ, kâğıt)</label>
+    <label class="chk" title="Daha çok kelime sarıyla işaretlenir; gözden kaçan hata azalır"><input type="checkbox" id="strict"> Daha çok işaretle</label>
     <span id="stat"><span id="done"></span><span id="sep" hidden> · </span><button type="button" id="walk" title="Sıradaki emin olunamayan kelimeye git" hidden></button></span>
   </div>
   <p class="sub legend"><span style="background:var(--chg)">yeşil</span> değiştirilen kelime ·
-     <span style="background:var(--unsbg);border-bottom:2px dotted var(--uns)">sarı</span> emin olunamayan kelime — dokununca diğer seçeneğe geçer; <b>▾</b> işaretli kelimede seçenek listesi açılır.</p>
+     <span style="background:var(--unsbg);border-bottom:2px dotted var(--uns)">sarı</span> emin olunamayan kelime ·
+     <span style="background:var(--dbtbg);border-bottom:2px solid var(--dbt)">turuncu</span> yazı tura kadar belirsiz, önce buna bakın — dokununca diğer seçeneğe geçer; <b>▾</b> işaretli kelimede seçenek listesi açılır.</p>
   <details id="dict">
     <summary>Kişisel sözlük</summary>
     <p>Her satıra bir kelime yazın (özel isimler, sizin için hep aynı yazılması gereken kelimeler). Örnek: <b>Işık</b>, <b>Çağrı</b>, <b>su</b>. Bu kelimeler hep yazdığınız gibi çıkar. Liste bu tarayıcıda saklanır: tarayıcıyı kapatınca silinmez, ama başka cihazda ya da başka tarayıcıda görünmez; tarayıcı verilerini temizlerseniz silinir. Uzun bir listeniz varsa bir kopyasını ayrıca saklayın. Düzeltilmiş metinde bir yazılışı seçtikten sonra kelimenin altında beliren <b>hep böyle yaz</b> etiketi de kelimeyi bu listeye ekler.</p>
@@ -92,7 +97,7 @@
   <div id="err"></div>
   <div id="menu" role="menu" aria-label="Diğer yazılışlar" hidden></div>
   <button type="button" id="always" hidden></button>
-  <footer>Yazdıklarınız bu sayfadan dışarı gönderilmez; her şey tarayıcınızda çalışır. Yöntem yüzde yüz doğru değildir: sarı kelimelere göz atın. <span id="ver"></span></footer>
+  <footer>Yazdıklarınız bu sayfadan dışarı gönderilmez; her şey tarayıcınızda çalışır. Yöntem yüzde yüz doğru değildir: sarı ve turuncu kelimelere göz atın. <span id="ver"></span></footer>
 </main>
 <script src="../js/harfiyen-data.js"></script>
 <script src="../js/harfiyen.js"></script>
@@ -100,17 +105,20 @@
 (function () {
   'use strict';
   var $ = function (id) { return document.getElementById(id); };
-  var inp = $('in'), out = $('out'), stat = $('stat'), words = $('words'), force = $('force');
+  var inp = $('in'), out = $('out'), stat = $('stat'), words = $('words'), force = $('force'), circ = $('circ'), strict = $('strict');
   var menu = $('menu'), menuFor = null;   // menuFor: index (in last.words) of the word whose list is open
   var spans = [], walkAt = -1;            // spans: one per entry of last.words; walkAt: the word visited or changed last
   var armed = false;                      // true while the user is going through the words (Tab then goes on from walkAt even if the focus got lost)
   var engine, last = { text: '', words: [] }, picks = {};   // picks: "start:original" -> index into choices
   var seen = {};                          // same keys: unsure words the user has been to (walked to, focused or clicked)
   var always = $('always'), alwaysFor = null, alwaysTimer = null;   // alwaysFor: the spelling the "hep böyle yaz" tag offers to keep
-  try { engine = new harfiyen.Harfiyen(); $('ver').textContent = 'harfiyen ' + engine.version; }
+  var margin = 0;                         // the engine's own threshold for marking; "Daha çok işaretle" doubles it
+  try { engine = new harfiyen.Harfiyen(); margin = engine.unsureMargin; $('ver').textContent = 'harfiyen ' + engine.version; }
   catch (e) { $('err').textContent = 'Yüklenemedi: ' + e.message; return; }
   function store(k, v) { try { if (v === undefined) return localStorage.getItem(k); localStorage.setItem(k, v); } catch (e) { return null; } }
   words.value = store('harfiyen.words') || '';
+  circ.checked = store('harfiyen.circ') === '1';
+  strict.checked = store('harfiyen.strict') === '1';
   function choices(w) {            // spellings a word can be switched between
     var list = [w.restored];
     w.alternatives.forEach(function (a) { var r = harfiyen.recase(w.original, a); if (list.indexOf(r) < 0) list.push(r); });
@@ -134,7 +142,7 @@
       var ch = choices(w), p = picks[w.start + ':' + w.original] || 0;
       var s = document.createElement('span');
       s.textContent = ch[p];
-      s.className = (w.unsure && !p) ? 'u' : 'c';
+      s.className = (w.unsure && !p) ? (w.level === 2 ? 'u d' : 'u') : 'c';
       if (ch.length > 1) {
         s.setAttribute('data-i', i); s.setAttribute('role', 'button');
         if (ch.length > 2) { s.className += ' m'; s.setAttribute('aria-haspopup', 'menu'); s.title = ch.length + ' seçenek: ' + ch.join(', '); }
@@ -166,7 +174,8 @@
   function run() {
     engine.user.clear();
     engine.addWords(words.value.split(/\n/));
-    last = engine.analyze(inp.value, force.checked);
+    engine.unsureMargin = strict.checked ? 2 * margin : margin;
+    last = engine.analyze(inp.value, force.checked, circ.checked);
     var keep = {}, kept = {};
     last.words.forEach(function (w) {
       var k = w.start + ':' + w.original;
@@ -185,6 +194,8 @@
   inp.addEventListener('input', function () { fit(); later(); });
   window.addEventListener('resize', function () { closeMenu(); closeAlways(); fit(); });
   force.addEventListener('change', run);
+  circ.addEventListener('change', function () { store('harfiyen.circ', circ.checked ? '1' : '0'); run(); });
+  strict.addEventListener('change', function () { store('harfiyen.strict', strict.checked ? '1' : '0'); run(); });
   words.addEventListener('input', function () { store('harfiyen.words', words.value); later(); });
   function wordSpan(i) { return spans[i]; }
   function unsureAt(i) { return spans[i].className.split(' ').indexOf('u') >= 0; }

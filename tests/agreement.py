@@ -38,12 +38,12 @@ flags = [i % 4 == 1 for i in range(len(inputs))]     # a quarter of the inputs a
 py = []
 for t, c in zip(inputs, flags):
     o, words = h.analyze(t, False, c)
-    py.append([o, [[x['start'], x['end'], x['restored'], x['unsure'], x['alternatives']] for x in words]])
+    py.append([o, [[x['start'], x['end'], x['restored'], x['unsure'], x['level'], x['alternatives']] for x in words]])
 with tempfile.TemporaryDirectory() as d:
     with open(d + '/in.json', 'w', encoding='utf-8') as f:
         json.dump([[t, c] for t, c in zip(inputs, flags)], f, ensure_ascii=False)
     js = '''const h=require(process.argv[2]);const fs=require('fs');const inp=JSON.parse(fs.readFileSync(process.argv[3],'utf8'));
-fs.writeFileSync(process.argv[4],JSON.stringify(inp.map(([t,c])=>{const r=h.analyze(t,false,c);return [r.text,r.words.map(x=>[x.start,x.end,x.restored,x.unsure,x.alternatives])];})));'''
+fs.writeFileSync(process.argv[4],JSON.stringify(inp.map(([t,c])=>{const r=h.analyze(t,false,c);return [r.text,r.words.map(x=>[x.start,x.end,x.restored,x.unsure,x.level,x.alternatives])];})));'''
     with open(d + '/run.js', 'w') as f:
         f.write(js)
     subprocess.run(['node', d + '/run.js', os.path.join(ROOT, 'js', 'harfiyen.js'), d + '/in.json', d + '/out.json'], check=True)

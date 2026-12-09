@@ -120,7 +120,8 @@ for key in known:
 # opt-in circumflex mode: forms that careful writers in the training corpora spell with â î û (tools/build_circ.py);
 # a form whose plain twin is also a different common word is only offered as an alternative
 CIRC_MIN, CIRC_SHARE = 20, 0.1
-CIRC_ASK = {'hala', 'kar', 'karı', 'kara', 'karlı', 'karda', 'alem', 'adet', 'ama', 'an', 'yar', 'hal', 'şura', 'dahi'}
+# (not ama/âmâ, an/ân, kara/kâra, dahi/dâhi: the circumflex word is too rare to mark every common one)
+CIRC_ASK = {'hala', 'kar', 'karı', 'karlı', 'alem', 'adet', 'yar', 'hal', 'şura'}
 circ, circ_ask = [], []
 if os.path.exists(W + '/model/circ.tsv'):
     seen = set()
