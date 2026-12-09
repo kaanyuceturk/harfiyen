@@ -11,7 +11,10 @@
 
 - Cümleye bakarak karar verir: `Dedem gecen yil oldu` → **öldü**, `Cok iyi oldu` → **oldu**; `Su kitabi ver` → **Şu**, `su icmek` → **su**.
 - Zaten Türkçe harflerle yazılmış cümleye dokunmaz; yalnızca kesin yanlış yazımları düzeltir (`Çatı onarımı için usta cagrildi` → *çağrıldı*).
-- Emin olmadığı kelimeleri işaretler ve diğer seçeneği verir. Tek harflik baş harfleri de işaretler (`Ahmet S.` → *Ş.* olabilir).
+- Emin olmadığı kelimeleri işaretler ve diğer seçeneği verir; iki seviyede: *sarı* bir göz atın, *turuncu* yazı tura kadar belirsiz. Tek harflik baş harfleri de işaretler (`Ahmet S.` → *Ş.* olabilir; `A.S.` → *A.Ş.*).
+- Klavyesinde bazı Türkçe harfler olmayanın metnini de tamamlar: Almanca klavyede ö ü vardır, ç ğ ı ş yoktur; `Türkce cok güzel` → *Türkçe çok güzel*. Yazdığınız harflere dokunmaz, metinde hiç geçmeyen harfleri yerine koyar.
+- Yapıya dokunmaz: LaTeX komutları (`\cite{…}`), HTML etiketleri, #etiketler, `kod`, dosya adları ve yolları, yanlış kodlamayla bozulmuş metin (`yanlýþ`, `TÃ¼rkÃ§e`), İngilizce terimler (`overfitting`). PDF'ten kopyalanmış, satır sonunda bölünmüş kelimeyi (`duzel-` / `tilmis`) tek kelime olarak düzeltir.
+- İsteğe bağlı şapkalı harfler: `hâlâ`, `kâğıt`, `rüzgâr`, `millî`.
 - Her cümleye ayrı bakar: bir cümlenin kararı yanındaki cümleden etkilenmez.
 - Web adresi, e-posta, kısaltma (SGK, m.m.o), İngilizce cümle ve tanımadığı büyük harfli kodları olduğu gibi bırakır.
 - Kişisel sözlük: sizin için hep aynı yazılması gereken kelimeler (özel isimler).
@@ -19,7 +22,7 @@
 
 ## Denemek
 
-Tarayıcıda: **https://kaanyuceturk.github.io/harfiyen/** (yazdıklarınız sayfadan dışarı gönderilmez; her şey tarayıcıda çalışır). İndirdiyseniz `web/index.html` dosyasını çift tıklayın. Sol kutuya yazın, sağda düzeltilmiş hali çıkar. Sarı kelimeye dokununca diğer seçeneğe geçer; ikiden fazla yazılışı olan kelimede (▾ işaretli) seçenek listesi açılır. Alttaki "… kelimeden emin değilim" sayacına her basışta sıradaki sarı kelimeye gidilir; Tab tuşu da sarı kelimeler arasında dolaşır, sonuncudan sonra "Kopyala" düğmesine, oradan yine ilk sarı kelimeye geçer. Baktığınız sarı kelimeler soluklaşır, sayaç kaç tanesinin kaldığını gösterir. Bir yazılışı seçtikten sonra kelimenin altında beliren "hep böyle yaz" etiketi o yazılışı kişisel sözlüğe ekler.
+Tarayıcıda: **https://kaanyuceturk.github.io/harfiyen/** (yazdıklarınız sayfadan dışarı gönderilmez; her şey tarayıcıda çalışır). İndirdiyseniz `web/index.html` dosyasını çift tıklayın. Sol kutuya yazın, sağda düzeltilmiş hali çıkar. Sarı kelimeye dokununca diğer seçeneğe geçer; ikiden fazla yazılışı olan kelimede (▾ işaretli) seçenek listesi açılır. Alttaki "… kelimeden emin değilim" sayacına her basışta sıradaki sarı kelimeye gidilir; Tab tuşu da sarı kelimeler arasında dolaşır, sonuncudan sonra "Kopyala" düğmesine, oradan yine ilk sarı kelimeye geçer. Baktığınız sarı kelimeler soluklaşır, sayaç kaç tanesinin kaldığını gösterir. Bir yazılışı seçtikten sonra kelimenin altında beliren "hep böyle yaz" etiketi o yazılışı kişisel sözlüğe ekler. Turuncu kelimeler yazı tura kadar belirsizdir: önce onlara bakın. "Şapkalı harfler" kutusu hâlâ, kâğıt gibi yazılışları açar; "Daha çok işaretle" kutusu daha çok kelimeyi sarıyla gösterir (gözden kaçan hata azalır). Sayfa bir web adresinden açıldığında (yukarıdaki gibi) bir kez yüklendikten sonra internet olmadan da çalışır ve telefonun ana ekranına eklenebilir.
 
 ## Python
 
@@ -28,10 +31,14 @@ Tarayıcıda: **https://kaanyuceturk.github.io/harfiyen/** (yazdıklarınız say
 
     restore("yonetim kurulu uyeleri soyle dedi")   # 'yönetim kurulu üyeleri şöyle dedi'
     metin, kelimeler = analyze("Dedem gecen yil oldu.")
-    # kelimeler: [{'start':…, 'end':…, 'original':'oldu', 'restored':'öldü', 'unsure':True, 'alternatives':['oldu']}, …]
+    # kelimeler: [{'start':…, 'end':…, 'original':'oldu', 'restored':'öldü', 'unsure':True, 'level':1, 'alternatives':['oldu']}, …]
+    # level: 0 işaretsiz · 1 bir göz atın · 2 yazı tura kadar belirsiz
+    analyze("kagit ve ruzgar", circumflex=True)    # şapkalı harfler: 'kâğıt ve rüzgâr'
+
+Daha çok işaretlemek için: `h = Harfiyen(); h.unsure_margin *= 2` (JavaScript'te `unsureMargin`).
 
 Komut satırı (`python/` klasöründen): `python3 -m harfiyen "cok guzel"` · `--mark` emin olunmayan kelimenin sonuna ? koyar ·
-`--force` Türkçe harfli cümleleri de düzeltir · `--words dosya.txt` kişisel sözlük.
+`--force` Türkçe harfli cümleleri de düzeltir · `--circumflex` şapkalı harfler · `--words dosya.txt` kişisel sözlük.
 
 ## JavaScript
 
@@ -39,7 +46,7 @@ Komut satırı (`python/` klasöründen): `python3 -m harfiyen "cok guzel"` · `
     <script src="js/harfiyen.js"></script>
     <script> harfiyen.restore("cok guzel"); </script>
 
-Node: `const harfiyen = require('./js/harfiyen.js'); harfiyen.restore('cok guzel')` · komut satırı: `node js/cli.js "cok guzel"`.
+Node: `const harfiyen = require('./js/harfiyen.js'); harfiyen.restore('cok guzel')` · şapkalı harfler: `harfiyen.analyze(metin, false, true)` · komut satırı: `node js/cli.js "cok guzel"`.
 
 ## macOS'ta her uygulamada
 
@@ -89,6 +96,15 @@ Sınırlar: yöntem yüzde yüz doğru olamaz. "Dedem oldu / öldü" gibi cümle
 Python ve JavaScript sürümleri aynı veri dosyasını okur ve 30.000 üretilmiş girdide birebir aynı sonucu verir (`tests/agreement.py`).
 
 ## Sürüm notları
+
+**Yayımlanmamış** (main dalı, 9 Aralık 2026). Yukarıdaki tablo 0.2.0'ındır; aşağıdaki sayılar geliştirme setlerinde (akademik / günlük / haber) ölçüldü, test setleri bir sonraki sürümde ölçülecek.
+- Eksik harfli klavye: Almanca klavye gibi ö ü yazıp ç ğ ı ş yazamayan metinde kelime doğruluğu %95,0 / %95,9 / %95,2 → %99,3 / %99,7 / %99,7; yalnızca ı/İ eksikse %88,5 / %92,4 / %88,7 → %99,5 / %99,7 / %99,8. Bunun bedeli: zaten doğru metinde değiştirilen kelime %0,022 / %0,023 / %0,008 → %0,032 / %0,032 / %0,012.
+- Noktalı kısaltmalar: `A.S.` → A.Ş., `M.O.` → M.Ö. (işaretli; kişi baş harfleri de olabilir); içlerindeki büyük harfler işaretleniyor. Haber setinde işaretsiz kalan hata %0,094 → %0,071.
+- Kapanan tırnaktan sonra gelen ek (`"son arzu"su`) tırnaklı kelimeye bağlanıyor (model yeniden eğitildi): hata sayısı 114 / 228 / 448 → 111 / 226 / 447.
+- Yapı koruma (LaTeX, HTML, #etiket, `kod`, dosya yolları, bozuk kodlama, İngilizce terimler) ve satır sonunda bölünmüş kelimeler; geliştirme setlerinin sayıları değişmedi.
+- İsteğe bağlı şapkalı harfler: eğitim metninde yazarların en az %10'unun şapkalı yazdığı 923 yazılış (`tools/build_circ.py`). TDK listesiyle karşılaştırılmadı; hala/hâlâ, kar/kâr gibi iki anlamlılar yalnızca işaretlenir. Test metinlerinin yazarları şapkayı nerdeyse hiç kullanmadığı için doğruluğu ölçülemedi.
+- İki işaret seviyesi (`level`): turuncu işaretler, işaretlerin %8 / %8 / %16'sı ama işaretli hataların %25 / %27 / %45'i. "Daha çok işaretle" (eşik iki katı): işaretli kelime %3,8 / %1,6 / %1,6 → %6,0 / %2,9 / %3,3; işaretsiz kalan hata 26 / 54 / 98 → 18 / 31 / 66.
+- Sayfa internet olmadan çalışır ve ana ekrana eklenebilir (manifest, service worker, simge).
 
 **0.2.0** (7 Aralık 2026) — hatalar yaklaşık dörtte bir azaldı, veri dosyası 3 MB'ın altında kaldı.
 - Eğitim metni 3 katına çıktı (44 → 136 milyon kelime); bağlama bakılan kelime sayısı 3.300 → 7.500.

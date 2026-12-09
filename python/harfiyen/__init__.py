@@ -12,11 +12,12 @@ def _engine():
     return _default
 
 
-def restore(text, force=False):
-    """Restore Turkish letters. Sentences already typed with Turkish letters are left alone unless force=True."""
-    return _engine().restore(text, force)
+def restore(text, force=False, circumflex=False):
+    """Restore Turkish letters. Sentences already typed with Turkish letters are left alone unless force=True;
+    circumflex=True also writes â î û where careful writers do (hâlâ, kâğıt)."""
+    return _engine().restore(text, force, circumflex)
 
 
-def analyze(text, force=False):
+def analyze(text, force=False, circumflex=False):
     """Like restore, but also returns the list of changed / unsure words."""
-    return _engine().analyze(text, force)
+    return _engine().analyze(text, force, circumflex)

@@ -13,7 +13,10 @@ Pure Python and pure JavaScript with identical output, no dependencies, 3 MB of 
 
 - Decides by looking at the sentence: `Dedem gecen yil oldu` → **öldü** ("my grandfather died last year"), `Cok iyi oldu` → **oldu** ("it went very well"); `Su kitabi ver` → **Şu** ("that book"), `su icmek` → **su** ("to drink water").
 - Leaves a sentence that already has Turkish letters alone; it only repairs spellings that cannot be right (`Çatı onarımı için usta cagrildi` → *çağrıldı*).
-- Marks the words it is unsure about and gives the other spelling. Single-letter initials are marked too (`Ahmet S.` may be *Ş.*).
+- Marks the words it is unsure about and gives the other spelling, at two levels: *yellow* worth a look, *orange* close to a coin flip. Single-letter initials are marked too (`Ahmet S.` may be *Ş.*; `A.S.` → *A.Ş.*).
+- Also completes text typed on a keyboard that lacks some Turkish letters: a German keyboard has ö ü but no ç ğ ı ş; `Türkce cok güzel` → *Türkçe çok güzel*. The letters you typed stay; the ones that never appear in the text are put in.
+- Leaves structure alone: LaTeX commands (`\cite{…}`), HTML tags, #hashtags, `code`, file names and paths, text garbled by a wrong code page (`yanlýþ`, `TÃ¼rkÃ§e`), English terms (`overfitting`). A word broken at a line end in text copied from a PDF (`duzel-` / `tilmis`) is restored as one word.
+- Optional circumflex letters: `hâlâ`, `kâğıt`, `rüzgâr`, `millî`.
 - Looks at each sentence on its own: a decision in one sentence is not influenced by the sentence next to it.
 - Leaves web addresses, e-mail addresses, abbreviations (SGK, m.m.o), English sentences and unknown upper-case codes as typed.
 - Personal dictionary: words that must always come out the same way for you (names).
@@ -21,7 +24,7 @@ Pure Python and pure JavaScript with identical output, no dependencies, 3 MB of 
 
 ## Try it
 
-In the browser: **https://kaanyuceturk.github.io/harfiyen/** (the page is in Turkish; what you type never leaves the page, everything runs in your browser). From a download: double-click `web/index.html`. Type in the left box, the restored text appears on the right. Green = changed word, yellow = unsure word; click a yellow word to switch to the other spelling; a word with more than two spellings (marked ▾) opens a list to pick from. Each press on the count of unsure words under the boxes goes to the next yellow word; the Tab key walks through them too and, after the last one, lands on the copy button and then on the first yellow word again. Yellow words you have been to turn pale, and the count shows how many are left. After you choose a spelling, a small "hep böyle yaz" (always write it this way) tag under the word adds it to the personal dictionary.
+In the browser: **https://kaanyuceturk.github.io/harfiyen/** (the page is in Turkish; what you type never leaves the page, everything runs in your browser). From a download: double-click `web/index.html`. Type in the left box, the restored text appears on the right. Green = changed word, yellow = unsure word; click a yellow word to switch to the other spelling; a word with more than two spellings (marked ▾) opens a list to pick from. Each press on the count of unsure words under the boxes goes to the next yellow word; the Tab key walks through them too and, after the last one, lands on the copy button and then on the first yellow word again. Yellow words you have been to turn pale, and the count shows how many are left. After you choose a spelling, a small "hep böyle yaz" (always write it this way) tag under the word adds it to the personal dictionary. Orange words are close to a coin flip: look at them first. The "Şapkalı harfler" box turns on spellings like hâlâ, kâğıt; "Daha çok işaretle" (mark more) shows more words in yellow (fewer errors slip through). Opened from a web address (like the one above), the page works without a connection after its first load and can be added to a phone's home screen.
 
 ## Python
 
@@ -30,10 +33,14 @@ In the browser: **https://kaanyuceturk.github.io/harfiyen/** (the page is in Tur
 
     restore("yonetim kurulu uyeleri soyle dedi")   # 'yönetim kurulu üyeleri şöyle dedi'
     text, words = analyze("Dedem gecen yil oldu.")
-    # words: [{'start':…, 'end':…, 'original':'oldu', 'restored':'öldü', 'unsure':True, 'alternatives':['oldu']}, …]
+    # words: [{'start':…, 'end':…, 'original':'oldu', 'restored':'öldü', 'unsure':True, 'level':1, 'alternatives':['oldu']}, …]
+    # level: 0 not marked · 1 worth a look · 2 close to a coin flip
+    analyze("kagit ve ruzgar", circumflex=True)    # circumflex letters: 'kâğıt ve rüzgâr'
+
+To mark more words: `h = Harfiyen(); h.unsure_margin *= 2` (`unsureMargin` in JavaScript).
 
 Command line (from the `python/` folder): `python3 -m harfiyen "cok guzel"` · `--mark` puts a ? after each unsure word ·
-`--force` also restores sentences that already have Turkish letters · `--words file.txt` personal dictionary.
+`--force` also restores sentences that already have Turkish letters · `--circumflex` circumflex letters · `--words file.txt` personal dictionary.
 
 ## JavaScript
 
@@ -41,7 +48,7 @@ Command line (from the `python/` folder): `python3 -m harfiyen "cok guzel"` · `
     <script src="js/harfiyen.js"></script>
     <script> harfiyen.restore("cok guzel"); </script>
 
-Node: `const harfiyen = require('./js/harfiyen.js'); harfiyen.restore('cok guzel')` · command line: `node js/cli.js "cok guzel"`.
+Node: `const harfiyen = require('./js/harfiyen.js'); harfiyen.restore('cok guzel')` · circumflex letters: `harfiyen.analyze(text, false, true)` · command line: `node js/cli.js "cok guzel"`.
 
 ## Any app on macOS
 
@@ -91,6 +98,15 @@ Limits: the method cannot be right every time. In a sentence like "Dedem oldu / 
 The Python and JavaScript versions read the same data file and give exactly the same result on 30,000 generated inputs (`tests/agreement.py`).
 
 ## Release notes
+
+**Unreleased** (main branch, 9 December 2026). The table above is for 0.2.0; the numbers below were measured on the development sets (academic / everyday / news); the test sets will be measured for the next version.
+- Keyboards missing letters: in text typed like on a German keyboard (ö ü typed, ç ğ ı ş missing) words correct 95.0 / 95.9 / 95.2% → 99.3 / 99.7 / 99.7%; with only ı/İ missing 88.5 / 92.4 / 88.7% → 99.5 / 99.7 / 99.8%. The price: words changed in text that was already correct 0.022 / 0.023 / 0.008% → 0.032 / 0.032 / 0.012%.
+- Dotted abbreviations: `A.S.` → A.Ş., `M.O.` → M.Ö. (marked; they can be a person's initials); capitals inside them are marked. News: errors among unmarked words 0.094% → 0.071%.
+- A suffix after a closing quote (`"son arzu"su`) hangs on the quoted word (model retrained): errors 114 / 228 / 448 → 111 / 226 / 447.
+- Structure protection (LaTeX, HTML, #hashtags, `code`, file paths, garbled code pages, English terms) and words broken at a line end; the development numbers did not change.
+- Optional circumflex letters: 923 spellings that at least 10% of the writers in the training text write with a circumflex (`tools/build_circ.py`). Not checked against TDK's list; words like hala/hâlâ, kar/kâr with two meanings are only marked. Its accuracy could not be measured: the writers of the test texts almost never use the circumflex.
+- Two marking levels (`level`): orange marks are 8 / 8 / 16% of the marks but hold 25 / 27 / 45% of the marked errors. "Mark more" (doubled threshold): marked words 3.8 / 1.6 / 1.6% → 6.0 / 2.9 / 3.3%; errors left unmarked 26 / 54 / 98 → 18 / 31 / 66.
+- The page works without a connection and can be added to the home screen (manifest, service worker, icon).
 
 **0.2.0** (7 December 2026) — about a quarter fewer errors; the data file stays under 3 MB.
 - Three times the training text (44 → 136 million words); words decided by context 3,300 → 7,500.
