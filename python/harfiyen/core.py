@@ -43,6 +43,8 @@ _KEYS_OF = {'ç': 'çÇ', 'ğ': 'ğĞ', 'ı': 'ıİ', 'ö': 'öÖ', 'ş': 'şŞ'
 _DOMAIN = re.compile(r'^[A-Za-z0-9_.-]+\.(com|net|org|edu|gov|io|tr|co|info|biz|me|app|dev|ai|de|uk|ru|fr|eu|tv)(\.[A-Za-z]{2})?([/:?#].*)?$', re.I)
 _DOTTED = re.compile(r'^[^\W\d_]{1,2}(\.[^\W\d_]{1,2})+\.?[,;:!?)]*$')
 _CHUNK = re.compile(r'\S+')
+# dotted abbreviations whose plain spelling stands for a Turkish one: A.S. -> A.Ş. (company), M.O. -> M.Ö. (BC)
+_DOTTED_TR = {'A.S': 'A.Ş', 'M.O': 'M.Ö'}
 
 DATA_FILE = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'harfiyen-data.json')
 
@@ -292,13 +294,16 @@ class Harfiyen:
 
     @staticmethod
     def _skip_spans(text):
-        """Web addresses, e-mail addresses and dotted abbreviations are left alone."""
+        """Web addresses and e-mail addresses are left alone (kind 0); in dotted abbreviations (kind 1) only
+        capital initials are looked at."""
         out = []
         for m in _CHUNK.finditer(text):
             c = m.group()
             low = c.lower()
-            if '@' in c or '://' in c or low.startswith('www.') or _DOMAIN.match(c) or _DOTTED.match(c):
-                out.append((m.start(), m.end()))
+            if '@' in c or '://' in c or low.startswith('www.') or _DOMAIN.match(c):
+                out.append((m.start(), m.end(), 0))
+            elif _DOTTED.match(c):
+                out.append((m.start(), m.end(), 1))
         return out
 
     def _weights(self, e):
@@ -393,8 +398,19 @@ class Harfiyen:
             while si < len(skips) and skips[si][1] <= s:
                 si += 1
             skipped = si < len(skips) and skips[si][0] <= s
+            dotted = skipped and skips[si][2] == 1 and seg[i] == 0 and not force
             foreign = (s > 0 and text[s - 1].isalpha()) or (e < ntext and text[e].isalpha())
-            if (skipped or foreign or seg[i] == 2 or any(c in TR_CHARS for c in w) or not any(c in AMBIGUOUS for c in key)
+            if dotted:
+                # a capital initial inside "A.S." or "S.U.K." may stand for Ç İ Ö Ş Ü: marked for a look;
+                # the two abbreviations of _DOTTED_TR are restored (still marked: they can be a person's initials)
+                if w in INITIALS:
+                    a, b = skips[si][0], skips[si][1]
+                    core_ = text[a:b].rstrip('.,;:!?)')
+                    fix = _DOTTED_TR.get(core_)
+                    form = tr_lower(fix[s - a]) if fix else tr_lower(w)
+                    unsure = True
+                    alts = [key if form != key else _TOGGLE[key]]
+            elif (skipped or foreign or seg[i] == 2 or any(c in TR_CHARS for c in w) or not any(c in AMBIGUOUS for c in key)
                     or any(c in FOREIGN_LETTERS for c in key)):
                 pass
             elif key in self.user:

@@ -165,6 +165,10 @@
   {
    "in": "Bugün hava çok güzel, dışarı çıkalım mı?",
    "out": "Bugün hava çok güzel, dışarı çıkalım mı?"
+  },
+  {
+   "in": "Ornek Insaat A.S. bugun acildi.",
+   "out": "Örnek İnşaat A.Ş. bugün açıldı."
   }
  ]
 }

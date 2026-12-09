@@ -37,6 +37,8 @@
   var DOMAIN = /^[A-Za-z0-9_.-]+\.(com|net|org|edu|gov|io|tr|co|info|biz|me|app|dev|ai|de|uk|ru|fr|eu|tv)(\.[A-Za-z]{2})?([\/:?#].*)?$/i;
   var DOTTED = /^\p{L}{1,2}(\.\p{L}{1,2})+\.?[,;:!?)]*$/u;
   var CHUNK = /\S+/g;
+  /* dotted abbreviations whose plain spelling stands for a Turkish one: A.S. -> A.Ş. (company), M.O. -> M.Ö. (BC) */
+  var DOTTED_TR = { 'A.S': 'A.Ş', 'M.O': 'M.Ö' };
   var IS_ALPHA = /^\p{L}$/u, IS_SPACE = /^\s$/;
 
   function mapChars(word, table) { var r = ''; for (var i = 0; i < word.length; i++) { var c = word[i]; r += table[c] !== undefined ? table[c] : c; } return r; }
@@ -246,7 +248,8 @@
     CHUNK.lastIndex = 0;
     while ((m = CHUNK.exec(text)) !== null) {
       var c = m[0];
-      if (c.indexOf('@') >= 0 || c.indexOf('://') >= 0 || c.toLowerCase().indexOf('www.') === 0 || DOMAIN.test(c) || DOTTED.test(c)) out.push([m.index, m.index + c.length]);
+      if (c.indexOf('@') >= 0 || c.indexOf('://') >= 0 || c.toLowerCase().indexOf('www.') === 0 || DOMAIN.test(c)) out.push([m.index, m.index + c.length, 0]);
+      else if (DOTTED.test(c)) out.push([m.index, m.index + c.length, 1]);
     }
     return out;
   }
@@ -311,8 +314,18 @@
       var form = null, unsure = false, alts = [];
       while (si < skips.length && skips[si][1] <= s) si++;
       var skipped = si < skips.length && skips[si][0] <= s;
+      var dotted = skipped && skips[si][2] === 1 && seg[i] === 0 && !force;
       var foreign = (s > 0 && isAlpha(text[s - 1])) || (e < ntext && isAlpha(text[e]));
-      if (skipped || foreign || seg[i] === 2 || hasAny(w, TR_CHARS) || !hasAny(key, AMBIGUOUS) || hasAny(key, FOREIGN_LETTERS)) {
+      if (dotted) {
+        /* a capital initial inside "A.S." or "S.U.K." may stand for Ç İ Ö Ş Ü: marked for a look; */
+        /* the two abbreviations of DOTTED_TR are restored (still marked: they can be a person's initials) */
+        if (INITIALS.indexOf(w) >= 0) {
+          var da = skips[si][0], fix = DOTTED_TR[text.slice(da, skips[si][1]).replace(/[.,;:!?)]+$/, '')];
+          form = trLower(fix !== undefined ? fix[s - da] : w);
+          unsure = true;
+          alts = [form !== key ? key : TOGGLE[key]];
+        }
+      } else if (skipped || foreign || seg[i] === 2 || hasAny(w, TR_CHARS) || !hasAny(key, AMBIGUOUS) || hasAny(key, FOREIGN_LETTERS)) {
         /* leave as typed */
       } else if (this.user.has(key)) {
         form = this.user.get(key);
