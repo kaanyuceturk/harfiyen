@@ -9,7 +9,7 @@ var base = new harfiyen.Harfiyen();
 vec.forEach(function (v) {
   var h = base;
   if (v.words) { h = new harfiyen.Harfiyen(); h.addWords(v.words); }
-  assert.strictEqual(h.restore(v.in, !!v.force, !!v.circumflex), v.out, v.in);
+  assert.strictEqual(h.restore(v.repair ? h.repair(v.in).text : v.in, !!v.force, !!v.circumflex), v.out, v.in);
 });
 var t = "Su kitabi bana ver, cunku 2024'un sonu geldi.";
 var r = base.analyze(t);
@@ -21,4 +21,7 @@ r.words.forEach(function (w) {
 });
 var r2 = base.analyze('Dedem gecen yil oldu.');
 assert.ok(r2.words.some(function (w) { return w.unsure && [w.restored].concat(w.alternatives).indexOf('oldu') >= 0; }));
+assert.strictEqual(harfiyen.decodeBytes(new Uint8Array(Buffer.from('Işık', 'utf8'))), 'Işık');
+assert.strictEqual(harfiyen.decodeBytes(new Uint8Array([0x49, 0xfe, 0xfd, 0x6b])), 'Işık');          // Turkish Windows
+assert.strictEqual(harfiyen.decodeBytes(new Uint8Array([0xff, 0xfe, 0x31, 0x01])), 'ı');             // UTF-16
 console.log('ok: ' + vec.length + ' vectors');

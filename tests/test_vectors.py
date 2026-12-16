@@ -2,7 +2,7 @@
 import json, os, sys, unittest
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.join(ROOT, 'python'))
-from harfiyen.core import Harfiyen, Patterns, key_of
+from harfiyen.core import Harfiyen, Patterns, decode_bytes, key_of
 
 
 class Vectors(unittest.TestCase):
@@ -15,7 +15,8 @@ class Vectors(unittest.TestCase):
             h = base
             if v.get('words'):
                 h = Harfiyen(); h.add_words(v['words'])
-            self.assertEqual(h.restore(v['in'], v.get('force', False), v.get('circumflex', False)), v['out'], v['in'])
+            t = h.repair(v['in'])[0] if v.get('repair') else v['in']
+            self.assertEqual(h.restore(t, v.get('force', False), v.get('circumflex', False)), v['out'], v['in'])
 
     def test_length_and_positions(self):
         h = Harfiyen()
@@ -30,6 +31,11 @@ class Vectors(unittest.TestCase):
     def test_unsure_is_reported(self):
         out, words = Harfiyen().analyze('Dedem gecen yil oldu.')
         self.assertTrue(any(w['unsure'] and 'oldu' in [w['restored']] + w['alternatives'] for w in words))
+
+    def test_decode_bytes(self):
+        t = 'Işık, ağaç; ŞÖYLE İyi.'
+        for enc in ('utf-8', 'utf-8-sig', 'utf-16', 'cp1254'):
+            self.assertEqual(decode_bytes(t.encode(enc)), t, enc)
 
 
 if __name__ == '__main__':

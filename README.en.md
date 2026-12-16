@@ -15,7 +15,8 @@ Pure Python and pure JavaScript with identical output, no dependencies, 3 MB of 
 - Leaves a sentence that already has Turkish letters alone; it only repairs spellings that cannot be right (`Çatı onarımı için usta cagrildi` → *çağrıldı*).
 - Marks the words it is unsure about and gives the other spelling, at two levels: *yellow* worth a look, *orange* close to a coin flip. Single-letter initials are marked too (`Ahmet S.` may be *Ş.*; `A.S.` → *A.Ş.*).
 - Also completes text typed on a keyboard that lacks some Turkish letters: a German keyboard has ö ü but no ç ğ ı ş; `Türkce cok güzel` → *Türkçe çok güzel*. The letters you typed stay; the ones that never appear in the text are put in.
-- Leaves structure alone: LaTeX commands (`\cite{…}`), HTML tags, #hashtags, `code`, file names and paths, text garbled by a wrong code page (`yanlýþ`, `TÃ¼rkÃ§e`), English terms (`overfitting`). A word broken at a line end in text copied from a PDF (`duzel-` / `tilmis`) is restored as one word.
+- Repairs letters garbled by a wrong code page (`yanlýþ` → *yanlış*, `TÃ¼rkÃ§e` → *Türkçe*): by itself on the page, with `repair` in code, `--repair` on the command line. Subtitle and text files (.srt, .vtt, .sub, .txt) can be dropped on the page and saved back.
+- Leaves structure alone: LaTeX commands (`\cite{…}`), HTML tags, #hashtags, `code`, file names and paths, English terms (`overfitting`). A word broken at a line end in text copied from a PDF (`duzel-` / `tilmis`) is restored as one word.
 - Optional circumflex letters: `hâlâ`, `kâğıt`, `rüzgâr`, `millî`.
 - Looks at each sentence on its own: a decision in one sentence is not influenced by the sentence next to it.
 - Leaves web addresses, e-mail addresses, abbreviations (SGK, m.m.o), English sentences and unknown upper-case codes as typed.
@@ -26,21 +27,24 @@ Pure Python and pure JavaScript with identical output, no dependencies, 3 MB of 
 
 In the browser: **https://kaanyuceturk.github.io/harfiyen/** (the page is in Turkish; what you type never leaves the page, everything runs in your browser). From a download: double-click `web/index.html`. Type in the left box, the restored text appears on the right. Green = changed word, yellow = unsure word; click a yellow word to switch to the other spelling; a word with more than two spellings (marked ▾) opens a list to pick from. Each press on the count of unsure words under the boxes goes to the next yellow word; the Tab key walks through them too and, after the last one, lands on the copy button and then on the first yellow word again. Yellow words you have been to turn pale, and the count shows how many are left. After you choose a spelling, a small "hep böyle yaz" (always write it this way) tag under the word adds it to the personal dictionary. Orange words are close to a coin flip: look at them first. The "Şapkalı harfler" box turns on spellings like hâlâ, kâğıt; "Daha çok işaretle" (mark more) shows more words in yellow (fewer errors slip through). Opened from a web address (like the one above), the page works without a connection after its first load and can be added to a phone's home screen.
 
+Subtitles: drop the file on the page or press "Dosya aç" (open file), then "Dosyayı kaydet" (save file). UTF-8, UTF-16 and Turkish Windows (1254) files are recognised; the result is saved as UTF-8 under the same name.
+
 ## Python
 
     import sys; sys.path.insert(0, "python")      # not on PyPI yet
-    from harfiyen import restore, analyze
+    from harfiyen import restore, analyze, repair
 
     restore("yonetim kurulu uyeleri soyle dedi")   # 'yönetim kurulu üyeleri şöyle dedi'
     text, words = analyze("Dedem gecen yil oldu.")
     # words: [{'start':…, 'end':…, 'original':'oldu', 'restored':'öldü', 'unsure':True, 'level':1, 'alternatives':['oldu']}, …]
     # level: 0 not marked · 1 worth a look · 2 close to a coin flip
+    repair("yanlýþ altyazý")                       # ('yanlış altyazı', 3): text and number of letters repaired; call it before restore
     analyze("kagit ve ruzgar", circumflex=True)    # circumflex letters: 'kâğıt ve rüzgâr'
 
 To mark more words: `h = Harfiyen(); h.unsure_margin *= 2` (`unsureMargin` in JavaScript).
 
 Command line (from the `python/` folder): `python3 -m harfiyen "cok guzel"` · `--mark` puts a ? after each unsure word ·
-`--force` also restores sentences that already have Turkish letters · `--circumflex` circumflex letters · `--words file.txt` personal dictionary.
+`--force` also restores sentences that already have Turkish letters · `--circumflex` circumflex letters · `--repair < film.srt > new.srt` repairs garbled letters first · `--words file.txt` personal dictionary.
 
 ## JavaScript
 
@@ -100,6 +104,9 @@ Limits: the method cannot be right every time. In a sentence like "Dedem oldu / 
 The Python and JavaScript versions read the same data file and give exactly the same result on 30,000 generated inputs (`tests/agreement.py`).
 
 ## Release notes
+
+**Next version**
+- Repair of garbled letters (`repair`) and opening / saving files on the page. Sentences of the development sets were garbled on purpose and repaired: 97.7–99.8% of single sentences, all texts of 20 sentences. In languages that really use ý þ ð (Icelandic, Czech, Slovak, Faroese; 2,511 sentences) 4 sentences were changed by mistake, none of the 20-sentence texts. The threshold was chosen on these sentences; this is not an independent test.
 
 **0.3.0** (9 December 2026) — text with only some Turkish letters missing, structure protection, optional circumflex letters, two marking levels, offline page. Measured on the test sets (academic / everyday / news); full output in `bench/results/2026-12-09_harfiyen_0.3.0_test.txt`.
 - Keyboards missing letters: in text typed like on a German keyboard (ö ü typed, ç ğ ı ş missing) words correct 95.0 / 96.0 / 95.4% → 99.3 / 99.7 / 99.7%; with only ı/İ missing 89.2 / 92.4 / 88.6% → 99.5 / 99.7 / 99.8%. The price: words changed in text that was already correct 0.028 / 0.028 / 0.009% → 0.055 / 0.037 / 0.014%.

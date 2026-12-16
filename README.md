@@ -13,7 +13,8 @@
 - Zaten Türkçe harflerle yazılmış cümleye dokunmaz; yalnızca kesin yanlış yazımları düzeltir (`Çatı onarımı için usta cagrildi` → *çağrıldı*).
 - Emin olmadığı kelimeleri işaretler ve diğer seçeneği verir; iki seviyede: *sarı* bir göz atın, *turuncu* yazı tura kadar belirsiz. Tek harflik baş harfleri de işaretler (`Ahmet S.` → *Ş.* olabilir; `A.S.` → *A.Ş.*).
 - Klavyesinde bazı Türkçe harfler olmayanın metnini de tamamlar: Almanca klavyede ö ü vardır, ç ğ ı ş yoktur; `Türkce cok güzel` → *Türkçe çok güzel*. Yazdığınız harflere dokunmaz, metinde hiç geçmeyen harfleri yerine koyar.
-- Yapıya dokunmaz: LaTeX komutları (`\cite{…}`), HTML etiketleri, #etiketler, `kod`, dosya adları ve yolları, yanlış kodlamayla bozulmuş metin (`yanlýþ`, `TÃ¼rkÃ§e`), İngilizce terimler (`overfitting`). PDF'ten kopyalanmış, satır sonunda bölünmüş kelimeyi (`duzel-` / `tilmis`) tek kelime olarak düzeltir.
+- Yanlış kodlamayla bozulmuş harfleri onarır (`yanlýþ` → *yanlış*, `TÃ¼rkÃ§e` → *Türkçe*): sayfada kendiliğinden, kodda `repair`, komut satırında `--repair` ile. Altyazı ve metin dosyası (.srt, .vtt, .sub, .txt) sayfaya bırakılabilir, düzeltilmiş hali kaydedilir.
+- Yapıya dokunmaz: LaTeX komutları (`\cite{…}`), HTML etiketleri, #etiketler, `kod`, dosya adları ve yolları, İngilizce terimler (`overfitting`). PDF'ten kopyalanmış, satır sonunda bölünmüş kelimeyi (`duzel-` / `tilmis`) tek kelime olarak düzeltir.
 - İsteğe bağlı şapkalı harfler: `hâlâ`, `kâğıt`, `rüzgâr`, `millî`.
 - Her cümleye ayrı bakar: bir cümlenin kararı yanındaki cümleden etkilenmez.
 - Web adresi, e-posta, kısaltma (SGK, m.m.o), İngilizce cümle ve tanımadığı büyük harfli kodları olduğu gibi bırakır.
@@ -24,21 +25,24 @@
 
 Tarayıcıda: **https://kaanyuceturk.github.io/harfiyen/** (yazdıklarınız sayfadan dışarı gönderilmez; her şey tarayıcıda çalışır). İndirdiyseniz `web/index.html` dosyasını çift tıklayın. Sol kutuya yazın, sağda düzeltilmiş hali çıkar. Sarı kelimeye dokununca diğer seçeneğe geçer; ikiden fazla yazılışı olan kelimede (▾ işaretli) seçenek listesi açılır. Alttaki "… kelimeden emin değilim" sayacına her basışta sıradaki sarı kelimeye gidilir; Tab tuşu da sarı kelimeler arasında dolaşır, sonuncudan sonra "Kopyala" düğmesine, oradan yine ilk sarı kelimeye geçer. Baktığınız sarı kelimeler soluklaşır, sayaç kaç tanesinin kaldığını gösterir. Bir yazılışı seçtikten sonra kelimenin altında beliren "hep böyle yaz" etiketi o yazılışı kişisel sözlüğe ekler. Turuncu kelimeler yazı tura kadar belirsizdir: önce onlara bakın. "Şapkalı harfler" kutusu hâlâ, kâğıt gibi yazılışları açar; "Daha çok işaretle" kutusu daha çok kelimeyi sarıyla gösterir (gözden kaçan hata azalır). Sayfa bir web adresinden açıldığında (yukarıdaki gibi) bir kez yüklendikten sonra internet olmadan da çalışır ve telefonun ana ekranına eklenebilir.
 
+Altyazı: dosyayı sayfanın üstüne bırakın ya da "Dosya aç" deyin, sonra "Dosyayı kaydet". UTF-8, UTF-16 ve Türkçe Windows (1254) dosyaları tanınır; UTF-8 olarak, aynı adla kaydedilir.
+
 ## Python
 
     import sys; sys.path.insert(0, "python")      # paket henüz PyPI'da değil
-    from harfiyen import restore, analyze
+    from harfiyen import restore, analyze, repair
 
     restore("yonetim kurulu uyeleri soyle dedi")   # 'yönetim kurulu üyeleri şöyle dedi'
     metin, kelimeler = analyze("Dedem gecen yil oldu.")
     # kelimeler: [{'start':…, 'end':…, 'original':'oldu', 'restored':'öldü', 'unsure':True, 'level':1, 'alternatives':['oldu']}, …]
     # level: 0 işaretsiz · 1 bir göz atın · 2 yazı tura kadar belirsiz
+    repair("yanlýþ altyazý")                       # ('yanlış altyazı', 3): metin ve onarılan harf sayısı; restore'dan önce çağırın
     analyze("kagit ve ruzgar", circumflex=True)    # şapkalı harfler: 'kâğıt ve rüzgâr'
 
 Daha çok işaretlemek için: `h = Harfiyen(); h.unsure_margin *= 2` (JavaScript'te `unsureMargin`).
 
 Komut satırı (`python/` klasöründen): `python3 -m harfiyen "cok guzel"` · `--mark` emin olunmayan kelimenin sonuna ? koyar ·
-`--force` Türkçe harfli cümleleri de düzeltir · `--circumflex` şapkalı harfler · `--words dosya.txt` kişisel sözlük.
+`--force` Türkçe harfli cümleleri de düzeltir · `--circumflex` şapkalı harfler · `--repair < film.srt > yeni.srt` önce bozuk harfleri onarır · `--words dosya.txt` kişisel sözlük.
 
 ## JavaScript
 
@@ -99,6 +103,9 @@ Sınırlar: yöntem yüzde yüz doğru olamaz. "Dedem oldu / öldü" gibi cümle
 Python ve JavaScript sürümleri aynı veri dosyasını okur ve 30.000 üretilmiş girdide birebir aynı sonucu verir (`tests/agreement.py`).
 
 ## Sürüm notları
+
+**Sıradaki sürüm**
+- Bozuk kodlama onarımı (`repair`) ve sayfada dosya açma / kaydetme. Geliştirme setlerindeki cümleler bilerek bozulup onarıldı: tek cümlede %97,7–99,8'i, 20 cümlelik metinlerde hepsi onarıldı. ý þ ð harflerini gerçekten kullanan dillerde (İzlandaca, Çekçe, Slovakça, Faroece; 2.511 cümle) 4 cümle yanlışlıkla değişti, 20 cümlelik metinlerde hiçbiri. Eşik bu cümlelere bakılarak seçildi; bağımsız bir test değildir.
 
 **0.3.0** (9 Aralık 2026) — bazı Türkçe harfleri eksik metin, yapı koruma, isteğe bağlı şapkalı harfler, iki işaret seviyesi, internetsiz sayfa. Test setlerinde ölçüldü (akademik / günlük / haber); ölçümün tamamı `bench/results/2026-12-09_harfiyen_0.3.0_test.txt` dosyasında.
 - Eksik harfli klavye: Almanca klavye gibi ö ü yazıp ç ğ ı ş yazamayan metinde kelime doğruluğu %95,0 / %96,0 / %95,4 → %99,3 / %99,7 / %99,7; yalnızca ı/İ eksikse %89,2 / %92,4 / %88,6 → %99,5 / %99,7 / %99,8. Bunun bedeli: zaten doğru metinde değiştirilen kelime %0,028 / %0,028 / %0,009 → %0,055 / %0,037 / %0,014.

@@ -186,6 +186,30 @@
    "in": "Kagit ve ruzgar hikayesi, milli bir dukkan.",
    "out": "Kâğıt ve rüzgâr hikâyesi, millî bir dükkân.",
    "circumflex": true
+  },
+  {
+   "in": "yanlýþ kodlanmýþ altyazý dosyasi",
+   "repair": true,
+   "out": "yanlış kodlanmış altyazı dosyası"
+  },
+  {
+   "in": "TÃ¼rkÃ§e altyazÄ± dÃ¼zgÃ¼n gÃ¶rÃ¼nmÃ¼yor, deÄŸil mi?",
+   "repair": true,
+   "out": "Türkçe altyazı düzgün görünmüyor, değil mi?"
+  },
+  {
+   "in": "Iþýk'ýn evi ÝSTANBUL'da",
+   "repair": true,
+   "out": "Işık'ın evi İSTANBUL'da"
+  },
+  {
+   "in": "Það er gott að vera hér og ég þarf að fara",
+   "repair": true,
+   "out": "Það er gott að vera hér og ég þarf að fara"
+  },
+  {
+   "in": "yanlýþ yazildi",
+   "out": "yanlýþ yazıldı"
   }
  ]
 }

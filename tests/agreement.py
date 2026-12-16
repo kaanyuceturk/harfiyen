@@ -53,7 +53,37 @@ fs.writeFileSync(process.argv[4],JSON.stringify(inp.map(([t,c])=>{const r=h.anal
 diff_text = [i for i in range(len(inputs)) if py[i][0] != jsout[i][0]]
 bmp = [i for i in range(len(inputs)) if all(ord(c) < 0x10000 for c in inputs[i])]
 diff_words = [i for i in bmp if py[i][1] != jsout[i][1]]
+# repair(): the same sentences garbled in the ways wrong code pages do it, and mixed with words that really have ý þ ð
+WEST = str.maketrans('ışğİŞĞ', 'ýþðÝÞÐ')
+CP1252 = [bytes([b]).decode('cp1252', 'ignore') or chr(b) for b in range(256)]
+foreign = ['Guðmundur', 'það', 'dobrý', 'café', 'č', 'Þór', 'ÿ']
+garbled = []
+for i, s in enumerate(src[:N]):
+    m = i % 5
+    if m == 0: t = s.translate(WEST)
+    elif m == 1: t = ''.join(CP1252[b] for b in s.encode('utf-8'))
+    elif m == 2: t = s.encode('utf-8').decode('latin-1')
+    elif m == 3: t = s.translate(WEST) + ' ' + ' '.join(rng.choice(foreign) for _ in range(rng.randrange(1, 5)))
+    else: t = s
+    garbled.append(t)
+pyr = [list(h.repair(t)) for t in garbled]
+with tempfile.TemporaryDirectory() as d:
+    with open(d + '/in.json', 'w', encoding='utf-8') as f:
+        json.dump(garbled, f, ensure_ascii=False)
+    with open(d + '/run.js', 'w') as f:
+        f.write('''const h=require(process.argv[2]);const fs=require('fs');
+fs.writeFileSync(process.argv[4],JSON.stringify(JSON.parse(fs.readFileSync(process.argv[3],'utf8')).map(t=>{const r=h.repair(t);return [r.text,r.count];})));''')
+    subprocess.run(['node', d + '/run.js', os.path.join(ROOT, 'js', 'harfiyen.js'), d + '/in.json', d + '/out.json'], check=True)
+    with open(d + '/out.json', encoding='utf-8') as f:
+        jsr = json.load(f)
+diff_rep = [i for i in range(len(garbled)) if pyr[i] != jsr[i]]
+print(f'repair: inputs {len(garbled)}  differences {len(diff_rep)}')
+for i in diff_rep[:5]:
+    print(' IN ', garbled[i]); print(' PY ', pyr[i]); print(' JS ', jsr[i])
+for m, name in ((0, 'Turkish read as Western Windows'), (1, 'UTF-8 read as Windows'), (2, 'UTF-8 read as Latin-1'), (4, 'correct text')):
+    idx = [i for i in range(len(garbled)) if i % 5 == m]
+    print(f'  {name}: sentence repaired exactly {100 * sum(pyr[i][0] == src[i] for i in idx) / len(idx):.2f}%')
 print(f'inputs {len(inputs)}  text differences {len(diff_text)}  word-list differences {len(diff_words)} (of {len(bmp)} compared)')
 for i in (diff_text + diff_words)[:5]:
     print(' IN ', inputs[i]); print(' PY ', py[i]); print(' JS ', jsout[i])
-sys.exit(1 if diff_text or diff_words else 0)
+sys.exit(1 if diff_text or diff_words or diff_rep else 0)

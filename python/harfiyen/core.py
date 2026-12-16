@@ -57,6 +57,19 @@ _FILE = re.compile(r'^(?:[A-Za-z]:\\|~?/|\.\.?/)|\.(?:json|txt|py|js|ts|html?|cs
 # a chunk whose Turkish letters were garbled by a wrong code page ("yanlýþ", "TÃ¼rkÃ§e")
 _MOJIBAKE = re.compile('[þýðÞÝÐ]|[ÃÄÅ][\u0080-\u00bf\u0152\u0153\u0160\u0161\u0178\u017d\u017e\u0192\u02c6\u02dc'
                        '\u2013-\u203a\u20ac\u2122]')
+# repair(): Turkish letters (and common punctuation) whose UTF-8 bytes were read as single Windows or Latin-1 letters.
+# Windows leaves some bytes without a letter; those are seen as control characters, so a few entries come twice.
+_UTF8_READ = {'Ã§': 'ç', 'ÄŸ': 'ğ', 'Ä\x9f': 'ğ', 'Ä±': 'ı', 'Ã¶': 'ö', 'ÅŸ': 'ş', 'Å\x9f': 'ş', 'Ã¼': 'ü',
+              'Ã‡': 'Ç', 'Ã\x87': 'Ç', 'Äž': 'Ğ', 'Ä\x9e': 'Ğ', 'Ä°': 'İ', 'Ã–': 'Ö', 'Ã\x96': 'Ö', 'Åž': 'Ş', 'Å\x9e': 'Ş',
+              'Ãœ': 'Ü', 'Ã\x9c': 'Ü', 'Ã¢': 'â', 'Ã®': 'î', 'Ã»': 'û', 'Ã‚': 'Â', 'Ã\x82': 'Â', 'ÃŽ': 'Î', 'Ã\x8e': 'Î',
+              'Ã›': 'Û', 'Ã\x9b': 'Û', 'â€™': '’', 'â\x80\x99': '’', 'â€˜': '‘', 'â\x80\x98': '‘', 'â€œ': '“', 'â\x80\x9c': '“',
+              'â€\x9d': '”', 'â\x80\x9d': '”', 'â€“': '–', 'â\x80\x93': '–', 'â€”': '—', 'â\x80\x94': '—',
+              'â€¦': '…', 'â\x80¦': '…'}
+_UTF8_READ_RE = re.compile('|'.join(_UTF8_READ))
+# ... and the six letters that differ between the Turkish and the Western Windows code page
+_WESTERN = {'ý': 'ı', 'þ': 'ş', 'ð': 'ğ', 'Ý': 'İ', 'Þ': 'Ş', 'Ð': 'Ğ'}
+_WESTERN_T = str.maketrans(_WESTERN)
+_LATIN_WORD = re.compile('[' + LETTERS + 'À-ÖØ-öø-ʯ]+')
 # an unknown word that looks English ("overfitting", "dashboard") is left as typed
 _ENGLISH_LOOK = re.compile(r'(?:ing|ings|tion|tions|ness|ment|ments|ship|ware)$')
 
@@ -261,6 +274,22 @@ class Patterns:
         return ''.join(out)
 
 
+# byte -> character in the Turkish Windows code page; unassigned bytes become control characters, as browsers do it
+_CP1254 = [bytes([_b]).decode('cp1254', 'ignore') or chr(_b) for _b in range(256)]
+
+
+def decode_bytes(data):
+    """The text of a file of unknown encoding: by its byte order mark, else UTF-8, else Turkish Windows (1254)."""
+    if data[:2] in (b'\xff\xfe', b'\xfe\xff'):
+        return data[2:].decode('utf-16-le' if data[:1] == b'\xff' else 'utf-16-be', 'replace')
+    if data[:3] == b'\xef\xbb\xbf':
+        data = data[3:]
+    try:
+        return data.decode('utf-8')
+    except UnicodeDecodeError:
+        return ''.join(_CP1254[b] for b in data)
+
+
 class Harfiyen:
     def __init__(self, data=None):
         if data is None:
@@ -402,6 +431,50 @@ class Harfiyen:
                 self._cache.clear()
             r = self._cache[key] = self.patterns.word(key)
         return r
+
+    # ---- garbled letters
+    def _is_spelling(self, low):
+        """Is this lower-case form a spelling the data knows for its key?"""
+        key = key_of(low)
+        if key in self.ctx:
+            return low in self.ctx[key][0]
+        if key in self.exceptions:
+            return self.exceptions[key] == low
+        return key in self.known and self._pattern(key) == low
+
+    def repair(self, text):
+        """Put back Turkish letters garbled by a wrong code page ("yanlýþ", "TÃ¼rkÃ§e"). Returns (text, number of
+        characters repaired). A step of its own, before analyze: it can change the length of the text.
+        ý þ ð are real letters in Icelandic or Czech, so they are only replaced when at least half of the different
+        words that contain them become known Turkish words; every word with another foreign letter (é, á, æ, č...)
+        speaks against it with the weight of three. A word with other foreign letters is never touched."""
+        count = 0
+        if _UTF8_READ_RE.search(text):
+            text, count = _UTF8_READ_RE.subn(lambda m: _UTF8_READ[m.group()], text)
+        spots = []
+        good = total = 0
+        seen = set()
+        for m in _LATIN_WORD.finditer(text):
+            w = m.group()
+            new = w.translate(_WESTERN_T)
+            turkish = WORD.fullmatch(new) is not None
+            if len(w) > 1 and w not in seen:
+                seen.add(w)
+                if new == w:
+                    total += 0 if turkish else 3
+                else:
+                    total += 1
+                    if turkish and self._is_spelling(tr_lower(new)):
+                        good += 1
+            if turkish and new != w:
+                spots.append((m.start(), m.end(), new))
+        if good == 0 or good * 2 < total:
+            return text, count
+        out = list(text)
+        for s, e, new in spots:
+            count += sum(1 for a, b in zip(text[s:e], new) if a != b)
+            out[s:e] = new
+        return ''.join(out), count
 
     # ---- main
     def analyze(self, text, force=False, circumflex=False):

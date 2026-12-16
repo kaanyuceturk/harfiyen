@@ -69,6 +69,7 @@
   details textarea { border: 1px solid var(--line); border-radius: 8px; padding: 8px; min-height: 110px; flex: none; }
   footer { color: var(--mute); font-size: .85rem; margin-top: 22px; }
   .legend span { padding: 0 4px; border-radius: 3px; }
+  body.drop .card { outline: 2px dashed var(--accent); outline-offset: 2px; }   /* a file is being held over the page */
   #err { color: #c0392b; white-space: pre-wrap; }
 </style>
 </head>
@@ -84,6 +85,9 @@
   <div class="bar">
     <button class="primary" id="copy">Kopyala</button>
     <button id="clear">Temizle</button>
+    <button id="open" title="Altyazı (.srt, .vtt, .sub) ya da düz metin (.txt) dosyası; dosyayı sayfanın üstüne de bırakabilirsiniz. Dosya bilgisayarınızdan çıkmaz.">Dosya aç</button>
+    <button id="save" hidden>Dosyayı kaydet</button>
+    <input type="file" id="file" accept=".srt,.vtt,.sub,.txt,text/plain" hidden>
     <label class="chk"><input type="checkbox" id="force"> Türkçe harfli cümleleri de düzelt</label>
     <label class="chk" title="hâlâ, kâğıt, rüzgâr, millî: şapkalı yazılışı yaygın olan kelimeler şapkalı yazılır; hala/hâlâ gibi iki anlamlılar yalnızca sarıyla gösterilir"><input type="checkbox" id="circ"> Şapkalı harfler (hâlâ, kâğıt)</label>
     <label class="chk" title="Daha çok kelime sarıyla işaretlenir; gözden kaçan hata azalır"><input type="checkbox" id="strict"> Daha çok işaretle</label>
@@ -92,6 +96,7 @@
   <p class="sub legend"><span style="background:var(--chg)">yeşil</span> değiştirilen kelime ·
      <span style="background:var(--unsbg);border-bottom:2px dotted var(--uns)">sarı</span> emin olunamayan kelime ·
      <span style="background:var(--dbtbg);border-bottom:2px solid var(--dbt)">turuncu</span> yazı tura kadar belirsiz, önce buna bakın — dokununca diğer seçeneğe geçer; <b>▾</b> işaretli kelimede seçenek listesi açılır.</p>
+  <p class="sub">Altyazı ya da metin dosyasını sayfanın üstüne bırakabilirsiniz (.srt, .vtt, .sub, .txt). Kodlaması bozulmuş harfler (<b>yanlýþ</b>, <b>TÃ¼rkÃ§e</b>) kendiliğinden onarılır.</p>
   <details id="dict">
     <summary>Kişisel sözlük</summary>
     <p>Her satıra bir kelime yazın (özel isimler, sizin için hep aynı yazılması gereken kelimeler). Örnek: <b>Işık</b>, <b>Çağrı</b>, <b>su</b>. Bu kelimeler hep yazdığınız gibi çıkar. Liste bu tarayıcıda saklanır: tarayıcıyı kapatınca silinmez, ama başka cihazda ya da başka tarayıcıda görünmez; tarayıcı verilerini temizlerseniz silinir. Uzun bir listeniz varsa bir kopyasını ayrıca saklayın. Düzeltilmiş metinde bir yazılışı seçtikten sonra kelimenin altında beliren <b>hep böyle yaz</b> etiketi de kelimeyi bu listeye ekler.</p>
@@ -136,6 +141,7 @@
     });
     return res + t.slice(pos);
   }
+  var repaired = 0;                // garbled letters put right in the text now shown
   function render() {
     closeMenu(); closeAlways();
     out.textContent = ''; spans = [];
@@ -157,7 +163,7 @@
       out.appendChild(s); spans.push(s); pos = w.end;
     });
     out.appendChild(document.createTextNode(t.slice(pos)));
-    $('done').textContent = t ? changed + ' kelime düzeltildi' : '';
+    $('done').textContent = t ? (repaired ? repaired + ' bozuk harf onarıldı · ' : '') + changed + ' kelime düzeltildi' : '';
     count();
   }
   function count() {               // the count button: how many unsure words, and how many of them are still to be looked at
@@ -178,7 +184,9 @@
     engine.user.clear();
     engine.addWords(words.value.split(/\n/));
     engine.unsureMargin = strict.checked ? 2 * margin : margin;
-    last = engine.analyze(inp.value, force.checked, circ.checked);
+    var fixed = engine.repair(inp.value);   // letters garbled by a wrong code page first; the word positions below are those of the repaired text
+    repaired = fixed.count;
+    last = engine.analyze(fixed.text, force.checked, circ.checked);
     var keep = {}, kept = {};
     last.words.forEach(function (w) {
       var k = w.start + ':' + w.original;
@@ -325,8 +333,42 @@
     if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(t).then(done, fallback); else fallback();
     function fallback() { var ta = document.createElement('textarea'); ta.value = t; document.body.appendChild(ta); ta.select(); try { document.execCommand('copy'); done(); } catch (e) {} document.body.removeChild(ta); }
   });
-  $('clear').addEventListener('click', function () { inp.value = ''; picks = {}; seen = {}; run(); inp.focus(); });
-  window.__harfiyenTest = { run: run, current: current };
+  $('clear').addEventListener('click', function () { inp.value = ''; picks = {}; seen = {}; forget(); $('err').textContent = ''; run(); inp.focus(); });
+  // Files: read here in the page, shown in the left box like typed text, saved under the same name
+  var opened = null;               // {name, crlf, bom} of the file in the box
+  function forget() { opened = null; $('save').hidden = true; }
+  function load(f) {
+    if (!f) return;
+    $('err').textContent = '';
+    if (f.size > 5e6) { $('err').textContent = f.name + ': dosya çok büyük (en çok 5 MB).'; return; }
+    var rd = new FileReader();
+    rd.onerror = function () { $('err').textContent = f.name + ': dosya okunamadı.'; };
+    rd.onload = function () {
+      var b = new Uint8Array(rd.result), t = harfiyen.decodeBytes(b);
+      if (t.indexOf('\0') >= 0) { $('err').textContent = f.name + ': bu bir metin dosyası değil.'; return; }
+      // subtitles get a byte order mark: without it many players guess the encoding wrong and garble the letters again
+      opened = { name: f.name, crlf: t.indexOf('\r\n') >= 0, bom: /\.(srt|sub)$/i.test(f.name) || (b[0] === 0xef && b[1] === 0xbb && b[2] === 0xbf) };
+      inp.value = t; picks = {}; seen = {};
+      $('save').hidden = false; $('save').title = f.name + ' (UTF-8)';
+      fit(); run();
+    };
+    rd.readAsArrayBuffer(f);
+  }
+  function fileOut() { var t = current(); return (opened.bom ? String.fromCharCode(0xfeff) : '') + (opened.crlf ? t.replace(/\n/g, '\r\n') : t); }
+  $('open').addEventListener('click', function () { $('file').click(); });
+  $('file').addEventListener('change', function () { load(this.files[0]); this.value = ''; });
+  $('save').addEventListener('click', function () {
+    if (!opened) return;
+    clearTimeout(timer); run();    // what was typed a moment ago counts too
+    var a = document.createElement('a'), u = URL.createObjectURL(new Blob([fileOut()], { type: 'text/plain;charset=utf-8' }));
+    a.href = u; a.download = opened.name; document.body.appendChild(a); a.click(); document.body.removeChild(a);
+    setTimeout(function () { URL.revokeObjectURL(u); }, 10000);
+  });
+  function hasFile(e) { return e.dataTransfer && Array.prototype.indexOf.call(e.dataTransfer.types, 'Files') >= 0; }
+  document.addEventListener('dragover', function (e) { if (hasFile(e)) { e.preventDefault(); document.body.classList.add('drop'); } });
+  document.addEventListener('dragleave', function (e) { if (!e.relatedTarget) document.body.classList.remove('drop'); });
+  document.addEventListener('drop', function (e) { document.body.classList.remove('drop'); if (hasFile(e)) { e.preventDefault(); load(e.dataTransfer.files[0]); } });
+  window.__harfiyenTest = { run: run, current: current, fileOut: fileOut };
   // served from a web address: the page can be installed and keeps working without a connection (sw.js); not from a file
   if (/^https?:$/.test(location.protocol)) {
     var ml = document.createElement('link'); ml.rel = 'manifest'; ml.href = 'manifest.webmanifest'; document.head.appendChild(ml);

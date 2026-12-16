@@ -1,7 +1,7 @@
 """harfiyen - Turkish diacritics restoration tool ("cok guzel" -> "çok güzel")."""
-from .core import Harfiyen, key_of
+from .core import Harfiyen, decode_bytes, key_of
 
-__all__ = ['Harfiyen', 'restore', 'analyze', 'key_of']
+__all__ = ['Harfiyen', 'restore', 'analyze', 'repair', 'decode_bytes', 'key_of']
 _default = None
 
 
@@ -21,3 +21,8 @@ def restore(text, force=False, circumflex=False):
 def analyze(text, force=False, circumflex=False):
     """Like restore, but also returns the list of changed / unsure words."""
     return _engine().analyze(text, force, circumflex)
+
+
+def repair(text):
+    """Put back letters garbled by a wrong code page ("yanlýþ" -> "yanlış"). Returns (text, characters repaired)."""
+    return _engine().repair(text)

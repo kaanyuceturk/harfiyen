@@ -48,6 +48,19 @@
   var FILE = /^(?:[A-Za-z]:\\|~?\/|\.\.?\/)|\.(?:json|txt|py|js|ts|html?|css|md|pdf|docx?|xlsx?|pptx?|csv|png|jpe?g|gif|svg|zip|exe|sh|ya?ml|xml|log|ini|cfg|tex|bib)[,;:!?)]*$/i;
   /* a chunk whose Turkish letters were garbled by a wrong code page ("yanlýþ", "TÃ¼rkÃ§e") */
   var MOJIBAKE = /[þýðÞÝÐ]|[ÃÄÅ][\x80-\xbf\u{152}\u{153}\u{160}\u{161}\u{178}\u{17d}\u{17e}\u{192}\u{2c6}\u{2dc}\u{2013}-\u{203a}\u{20ac}\u{2122}]/u;
+  /* repair(): Turkish letters (and common punctuation) whose UTF-8 bytes were read as single Windows or Latin-1 letters.
+   * Windows leaves some bytes without a letter; those are seen as control characters, so a few entries come twice. */
+  var UTF8_READ = { 'Ã§': 'ç', 'ÄŸ': 'ğ', 'Ä\x9f': 'ğ', 'Ä±': 'ı', 'Ã¶': 'ö', 'ÅŸ': 'ş', 'Å\x9f': 'ş', 'Ã¼': 'ü',
+    'Ã‡': 'Ç', 'Ã\x87': 'Ç', 'Äž': 'Ğ', 'Ä\x9e': 'Ğ', 'Ä°': 'İ', 'Ã–': 'Ö', 'Ã\x96': 'Ö', 'Åž': 'Ş', 'Å\x9e': 'Ş',
+    'Ãœ': 'Ü', 'Ã\x9c': 'Ü', 'Ã¢': 'â', 'Ã®': 'î', 'Ã»': 'û', 'Ã‚': 'Â', 'Ã\x82': 'Â', 'ÃŽ': 'Î', 'Ã\x8e': 'Î',
+    'Ã›': 'Û', 'Ã\x9b': 'Û', 'â€™': '’', 'â\x80\x99': '’', 'â€˜': '‘', 'â\x80\x98': '‘', 'â€œ': '“', 'â\x80\x9c': '“',
+    'â€\x9d': '”', 'â\x80\x9d': '”', 'â€“': '–', 'â\x80\x93': '–', 'â€”': '—', 'â\x80\x94': '—',
+    'â€¦': '…', 'â\x80¦': '…' };
+  var UTF8_READ_RE = new RegExp(Object.keys(UTF8_READ).join('|'), 'g');
+  /* ... and the six letters that differ between the Turkish and the Western Windows code page */
+  var WESTERN = { 'ý': 'ı', 'þ': 'ş', 'ð': 'ğ', 'Ý': 'İ', 'Þ': 'Ş', 'Ð': 'Ğ' };
+  var LATIN_WORD = /[A-Za-zçğıöşüÇĞİÖŞÜâîûÂÎÛÀ-ÖØ-öø-ʯ]+/g;
+  var WHOLE_WORD = /^[A-Za-zçğıöşüÇĞİÖŞÜâîûÂÎÛ]+$/;
   /* an unknown word that looks English ("overfitting", "dashboard") is left as typed */
   var ENGLISH_LOOK = /(?:ing|ings|tion|tions|ness|ment|ments|ship|ware)$/;
   var LOWER_LETTERS = "abcdefghijklmnopqrstuvwxyzçğıöşüâîû";
@@ -328,6 +341,43 @@
     return r;
   };
 
+  /* Is this lower-case form a spelling the data knows for its key? */
+  Harfiyen.prototype._isSpelling = function (low) {
+    var key = keyOf(low);
+    if (this.ctx.has(key)) return this.ctx.get(key)[0].indexOf(low) >= 0;
+    if (this.exceptions.has(key)) return this.exceptions.get(key) === low;
+    return this.known.has(key) && this._pattern(key) === low;
+  };
+  /* Put back Turkish letters garbled by a wrong code page ("yanlýþ", "TÃ¼rkÃ§e"). Returns {text, count}: count = characters repaired.
+   * A step of its own, before analyze: it can change the length of the text.
+   * ý þ ð are real letters in Icelandic or Czech, so they are only replaced when at least half of the different
+   * words that contain them become known Turkish words; every word with another foreign letter (é, á, æ, č...)
+   * speaks against it with the weight of three. A word with other foreign letters is never touched. */
+  Harfiyen.prototype.repair = function (text) {
+    var count = 0, spots = [], good = 0, total = 0, seen = new Set(), m;
+    text = text.replace(UTF8_READ_RE, function (g) { count++; return UTF8_READ[g]; });
+    LATIN_WORD.lastIndex = 0;
+    while ((m = LATIN_WORD.exec(text)) !== null) {
+      var w = m[0], nw = mapChars(w, WESTERN);
+      var turkish = WHOLE_WORD.test(nw);
+      if (w.length > 1 && !seen.has(w)) {
+        seen.add(w);
+        if (nw === w) total += turkish ? 0 : 3;
+        else { total++; if (turkish && this._isSpelling(trLower(nw))) good++; }
+      }
+      if (turkish && nw !== w) spots.push([m.index, m.index + w.length, nw]);
+    }
+    if (good === 0 || good * 2 < total) return { text: text, count: count };
+    var out = '', pos = 0;
+    for (var i = 0; i < spots.length; i++) {
+      var s = spots[i][0], e = spots[i][1], r = spots[i][2];
+      for (var k = 0; k < r.length; k++) if (r[k] !== text[s + k]) count++;
+      out += text.slice(pos, s) + r;
+      pos = e;
+    }
+    return { text: out + text.slice(pos), count: count };
+  };
+
   /* Returns {text, words}. words: one entry per changed or unsure word:
    * {start, end, original, restored, unsure, level (0 = not marked, 1 = worth a look, 2 = close to a coin flip), alternatives}. */
   Harfiyen.prototype.analyze = function (text, force, circumflex) {
@@ -498,6 +548,14 @@
   };
   Harfiyen.prototype.restore = function (text, force, circumflex) { return this.analyze(text, force, circumflex).text; };
 
+  /* The text of a file of unknown encoding (bytes: Uint8Array): by its byte order mark, else UTF-8, else Turkish Windows (1254). */
+  function decodeBytes(bytes) {
+    if (bytes[0] === 0xff && bytes[1] === 0xfe) return new TextDecoder('utf-16le').decode(bytes);
+    if (bytes[0] === 0xfe && bytes[1] === 0xff) return new TextDecoder('utf-16be').decode(bytes);
+    try { return new TextDecoder('utf-8', { fatal: true }).decode(bytes); }
+    catch (e) { return new TextDecoder('windows-1254').decode(bytes); }
+  }
+
   function defaultData() {
     if (root && root.HARFIYEN_DATA) return root.HARFIYEN_DATA;
     if (typeof module !== 'undefined' && module.exports && typeof require === 'function') return require('./harfiyen-data.js');
@@ -509,6 +567,8 @@
     Harfiyen: Harfiyen,
     keyOf: keyOf,
     recase: recase,
+    decodeBytes: decodeBytes,
+    repair: function (text) { return engine().repair(text); },
     restore: function (text, force, circumflex) { return engine().restore(text, force, circumflex); },
     analyze: function (text, force, circumflex) { return engine().analyze(text, force, circumflex); }
   };
