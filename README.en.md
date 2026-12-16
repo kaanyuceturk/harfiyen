@@ -17,6 +17,8 @@ Pure Python and pure JavaScript with identical output, no dependencies, 3 MB of 
 - Also completes text typed on a keyboard that lacks some Turkish letters: a German keyboard has ö ü but no ç ğ ı ş; `Türkce cok güzel` → *Türkçe çok güzel*. The letters you typed stay; the ones that never appear in the text are put in.
 - Repairs letters garbled by a wrong code page (`yanlýþ` → *yanlış*, `TÃ¼rkÃ§e` → *Türkçe*): by itself on the page, with `repair` in code, `--repair` on the command line. Subtitle and text files (.srt, .vtt, .sub, .txt) can be dropped on the page and saved back.
 - Leaves structure alone: LaTeX commands (`\cite{…}`), HTML tags, #hashtags, `code`, file names and paths, English terms (`overfitting`). A word broken at a line end in text copied from a PDF (`duzel-` / `tilmis`) is restored as one word.
+- Optional de/da and apostrophe step (`tidy`) for what a fast typist leaves out: `bende geliyorum` → *ben de geliyorum* ("I'm coming too"), `okul da kaldim` → *okulda kaldım*, `Ankarada` → *Ankara'da*. Where the sentence does not decide, it leaves or marks the word.
+- Restores everyday verb forms without making them formal: `sikiliyom` → *sıkılıyom*. Reads a sentence wrapped over two lines (subtitles, e-mail) as one.
 - Optional circumflex letters: `hâlâ`, `kâğıt`, `rüzgâr`, `millî`.
 - Looks at each sentence on its own: a decision in one sentence is not influenced by the sentence next to it.
 - Leaves web addresses, e-mail addresses, abbreviations (SGK, m.m.o), English sentences and unknown upper-case codes as typed.
@@ -32,19 +34,20 @@ Subtitles: drop the file on the page or press "Dosya aç" (open file), then "Dos
 ## Python
 
     import sys; sys.path.insert(0, "python")      # not on PyPI yet
-    from harfiyen import restore, analyze, repair
+    from harfiyen import restore, analyze, repair, tidy
 
     restore("yonetim kurulu uyeleri soyle dedi")   # 'yönetim kurulu üyeleri şöyle dedi'
     text, words = analyze("Dedem gecen yil oldu.")
     # words: [{'start':…, 'end':…, 'original':'oldu', 'restored':'öldü', 'unsure':True, 'level':1, 'alternatives':['oldu']}, …]
     # level: 0 not marked · 1 worth a look · 2 close to a coin flip
     repair("yanlýþ altyazý")                       # ('yanlış altyazı', 3): text and number of letters repaired; call it before restore
+    tidy(restore("bende geldim, Ankarada"))[0]      # "ben de geldim, Ankara'da"; call it after restore, the length can change
     analyze("kagit ve ruzgar", circumflex=True)    # circumflex letters: 'kâğıt ve rüzgâr'
 
 To mark more words: `h = Harfiyen(); h.unsure_margin *= 2` (`unsureMargin` in JavaScript).
 
 Command line (from the `python/` folder): `python3 -m harfiyen "cok guzel"` · `--mark` puts a ? after each unsure word ·
-`--force` also restores sentences that already have Turkish letters · `--circumflex` circumflex letters · `--repair < film.srt > new.srt` repairs garbled letters first · `--words file.txt` personal dictionary.
+`--force` also restores sentences that already have Turkish letters · `--circumflex` circumflex letters · `--repair < film.srt > new.srt` repairs garbled letters first · `--tidy` de/da and apostrophes · `--words file.txt` personal dictionary.
 
 ## JavaScript
 
@@ -64,7 +67,7 @@ Some apps (WhatsApp, for one) show no Services menu. For those, start the servic
 
     open -a ~/Library/Services/harfiyen.service --args --stay
 
-Started this way it listens for ⌃⌥⌘- in every app: it copies the selection with ⌘C, restores it, pastes with ⌘V and puts the old clipboard contents back. Pressing keys in another app needs a one-time permission: System Settings > Privacy & Security > Accessibility (on macOS 27 under Privacy & Security > Device Control and Data Access). The permission belongs to the build: it has to be given again after the service is rebuilt.
+Started this way it listens for ⌃⌥⌘- in every app: it copies the selection with ⌘C, restores it, pastes with ⌘V and puts the old clipboard contents back. Without a selection it takes the paragraph left of the cursor, i.e. what you just typed (in Terminal and code editors only a selection). To have de/da and apostrophes put right too: `defaults write io.github.kaanyuceturk.harfiyen tidy -bool true`. Pressing keys in another app needs a one-time permission: System Settings > Privacy & Security > Accessibility (on macOS 27 under Privacy & Security > Device Control and Data Access). The permission belongs to the build: it has to be given again after the service is rebuilt.
 
 ## Accuracy
 
@@ -106,6 +109,10 @@ The Python and JavaScript versions read the same data file and give exactly the 
 ## Release notes
 
 **Next version**
+- de/da and apostrophes (`tidy`, a box on the page, optional): a small model trained on 4 million sentences and 7,931 names. Development sets (everyday / news / academic), with every de/da glued on and every apostrophe removed: 89% / 82% / 76% of de/da and 70% / 63% / 51% of apostrophes put back; words changed without a mark in correct text 0.02% / 0.01% / 0.02% (some of them spelling mistakes of the text itself). The thresholds were chosen on these sets. Some names of institutions get no apostrophe (the TDK rule); names typed in lower case are left alone. The data file is now 3.2 MB.
+- Sentences wrapped over two lines: errors on everyday sentences broken at 38 characters went from 86 to 144, now 86.
+- Everyday verb forms (`gidiyom`, `yapcaz`), short English sentences (`Is this ok`), Markdown link text.
+- macOS key: without a selection it restores the paragraph left of the cursor.
 - Repair of garbled letters (`repair`) and opening / saving files on the page. Sentences of the development sets were garbled on purpose and repaired: 97.7–99.8% of single sentences, all texts of 20 sentences. In languages that really use ý þ ð (Icelandic, Czech, Slovak, Faroese; 2,511 sentences) 4 sentences were changed by mistake, none of the 20-sentence texts. The threshold was chosen on these sentences; this is not an independent test.
 
 **0.3.0** (9 December 2026) — text with only some Turkish letters missing, structure protection, optional circumflex letters, two marking levels, offline page. Measured on the test sets (academic / everyday / news); full output in `bench/results/2026-12-09_harfiyen_0.3.0_test.txt`.

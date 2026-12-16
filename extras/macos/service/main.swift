@@ -5,10 +5,10 @@
 // were. Plain-text apps get plain text back. The system starts the program on demand; it quits after a minute idle.
 //
 // Started with --stay it keeps running and also listens for a global key, ⌃⌥⌘ and the key that types "-" (selection.swift),
-// for apps that show no Services (WhatsApp). A log goes to stderr: what happened per key press, never the text.
+// for apps that show no Services (WhatsApp). Without a selection it takes what was just typed: the paragraph left of the cursor. A log goes to stderr: what happened per key press, never the text.
 //
 // Built by extras/macos/make_service.py from the Swift files in this folder. Command line (tests, no Services):
-//     harfiyen --text "cok guzel"            prints the restored text
+//     harfiyen --text "cok guzel"            prints the restored text (a last argument --tidy: with de/da and apostrophes)
 //     harfiyen --rtf in.rtf out.rtf          restores an RTF file, keeping its formatting
 import AppKit
 import Carbon.HIToolbox
@@ -51,11 +51,11 @@ guard let engine = Engine(resources: resourcesFolder()) else {
 }
 
 let args = CommandLine.arguments
-if args.count == 3 && args[1] == "--text" {
-    print(engine.restore(args[2]) ?? "")
+if args.count >= 3 && args[1] == "--text" {
+    print(engine.fix(args[2]) ?? "")
     exit(0)
 }
-if args.count == 4 && args[1] == "--rtf" {
+if args.count >= 4 && args[1] == "--rtf" {
     guard let d = FileManager.default.contents(atPath: args[2]), let rich = NSAttributedString(rtf: d, documentAttributes: nil),
           let r = restored(rich, with: engine),
           let back = r.rtf(from: NSRange(location: 0, length: r.length), documentAttributes: [.documentType: NSAttributedString.DocumentType.rtf]) else { exit(1) }

@@ -15,6 +15,8 @@
 - Klavyesinde bazı Türkçe harfler olmayanın metnini de tamamlar: Almanca klavyede ö ü vardır, ç ğ ı ş yoktur; `Türkce cok güzel` → *Türkçe çok güzel*. Yazdığınız harflere dokunmaz, metinde hiç geçmeyen harfleri yerine koyar.
 - Yanlış kodlamayla bozulmuş harfleri onarır (`yanlýþ` → *yanlış*, `TÃ¼rkÃ§e` → *Türkçe*): sayfada kendiliğinden, kodda `repair`, komut satırında `--repair` ile. Altyazı ve metin dosyası (.srt, .vtt, .sub, .txt) sayfaya bırakılabilir, düzeltilmiş hali kaydedilir.
 - Yapıya dokunmaz: LaTeX komutları (`\cite{…}`), HTML etiketleri, #etiketler, `kod`, dosya adları ve yolları, İngilizce terimler (`overfitting`). PDF'ten kopyalanmış, satır sonunda bölünmüş kelimeyi (`duzel-` / `tilmis`) tek kelime olarak düzeltir.
+- İsteğe bağlı de/da ve kesme işareti (`tidy`): hızlı yazarken atlananları tamamlar: `bende geliyorum` → *ben de geliyorum*, `okul da kaldim` → *okulda kaldım*, `Ankarada` → *Ankara'da*. Cümle karar verdirmiyorsa değiştirmez ya da işaretler.
+- Konuşma dilindeki fiilleri resmileştirmeden düzeltir: `sikiliyom` → *sıkılıyom*. Altyazı ve e-postada satıra bölünmüş cümleyi bir bütün olarak okur.
 - İsteğe bağlı şapkalı harfler: `hâlâ`, `kâğıt`, `rüzgâr`, `millî`.
 - Her cümleye ayrı bakar: bir cümlenin kararı yanındaki cümleden etkilenmez.
 - Web adresi, e-posta, kısaltma (SGK, m.m.o), İngilizce cümle ve tanımadığı büyük harfli kodları olduğu gibi bırakır.
@@ -30,19 +32,20 @@ Altyazı: dosyayı sayfanın üstüne bırakın ya da "Dosya aç" deyin, sonra "
 ## Python
 
     import sys; sys.path.insert(0, "python")      # paket henüz PyPI'da değil
-    from harfiyen import restore, analyze, repair
+    from harfiyen import restore, analyze, repair, tidy
 
     restore("yonetim kurulu uyeleri soyle dedi")   # 'yönetim kurulu üyeleri şöyle dedi'
     metin, kelimeler = analyze("Dedem gecen yil oldu.")
     # kelimeler: [{'start':…, 'end':…, 'original':'oldu', 'restored':'öldü', 'unsure':True, 'level':1, 'alternatives':['oldu']}, …]
     # level: 0 işaretsiz · 1 bir göz atın · 2 yazı tura kadar belirsiz
     repair("yanlýþ altyazý")                       # ('yanlış altyazı', 3): metin ve onarılan harf sayısı; restore'dan önce çağırın
+    tidy(restore("bende geldim, Ankarada"))[0]      # "ben de geldim, Ankara'da"; restore'dan sonra çağırın, metnin uzunluğu değişebilir
     analyze("kagit ve ruzgar", circumflex=True)    # şapkalı harfler: 'kâğıt ve rüzgâr'
 
 Daha çok işaretlemek için: `h = Harfiyen(); h.unsure_margin *= 2` (JavaScript'te `unsureMargin`).
 
 Komut satırı (`python/` klasöründen): `python3 -m harfiyen "cok guzel"` · `--mark` emin olunmayan kelimenin sonuna ? koyar ·
-`--force` Türkçe harfli cümleleri de düzeltir · `--circumflex` şapkalı harfler · `--repair < film.srt > yeni.srt` önce bozuk harfleri onarır · `--words dosya.txt` kişisel sözlük.
+`--force` Türkçe harfli cümleleri de düzeltir · `--circumflex` şapkalı harfler · `--repair < film.srt > yeni.srt` önce bozuk harfleri onarır · `--tidy` de/da ve kesme işareti · `--words dosya.txt` kişisel sözlük.
 
 ## JavaScript
 
@@ -62,7 +65,7 @@ Bazı uygulamalar (örneğin WhatsApp) Services menüsü göstermez. Onlar için
 
     open -a ~/Library/Services/harfiyen.service --args --stay
 
-Böyle başlatılınca her uygulamada ⌃⌥⌘- tuşunu dinler: seçimi ⌘C ile kopyalar, düzeltir, ⌘V ile yapıştırır ve panodaki eski içeriği geri koyar. Başka bir uygulamada tuşa basabilmesi için bir kez izin gerekir: System Settings > Privacy & Security > Accessibility (macOS 27'de Privacy & Security > Device Control and Data Access altında). İzin derlemeye bağlıdır: servisi yeniden derleyince yeniden verilir.
+Böyle başlatılınca her uygulamada ⌃⌥⌘- tuşunu dinler: seçimi ⌘C ile kopyalar, düzeltir, ⌘V ile yapıştırır ve panodaki eski içeriği geri koyar. Seçim yoksa imlecin solundaki paragrafı, yani az önce yazdığınızı düzeltir (Terminal ve kod editörlerinde yalnızca seçimle). de/da ve kesme işareti de düzelsin isterseniz: `defaults write io.github.kaanyuceturk.harfiyen tidy -bool true`. Başka bir uygulamada tuşa basabilmesi için bir kez izin gerekir: System Settings > Privacy & Security > Accessibility (macOS 27'de Privacy & Security > Device Control and Data Access altında). İzin derlemeye bağlıdır: servisi yeniden derleyince yeniden verilir.
 
 ## Doğruluk
 
@@ -105,6 +108,10 @@ Python ve JavaScript sürümleri aynı veri dosyasını okur ve 30.000 üretilmi
 ## Sürüm notları
 
 **Sıradaki sürüm**
+- de/da ve kesme işareti (`tidy`, sayfada kutu, isteğe bağlı): 4 milyon cümleyle eğitilmiş küçük bir model ve 7.931 ad. Geliştirme setlerinde (günlük / haber / akademik): hepsi bitişik yazılmış de/da'nın %89 / %82 / %76'sı, atılmış kesme işaretlerinin %70 / %63 / %51'i yerine kondu; doğru metinde işaretsiz değiştirilen kelime %0,02 / %0,01 / %0,02 (bir kısmı metnin kendi yazım hatası). Eşikler bu setlerde seçildi. Bazı kurum adlarına (TDK'ye göre) kesme koymaz; küçük harfle yazılmış özel adlara dokunmaz. Veri dosyası 3,2 MB oldu.
+- Satıra bölünmüş cümle: günlük cümleler 38 harfte bölününce hata 86'dan 144'e çıkıyordu, artık 86.
+- Konuşma dilindeki fiiller (`gidiyom`, `yapcaz`), kısa İngilizce cümleler (`Is this ok`), Markdown bağlantı metni.
+- macOS kısayolu: seçim yoksa imlecin solundaki paragrafı düzeltir.
 - Bozuk kodlama onarımı (`repair`) ve sayfada dosya açma / kaydetme. Geliştirme setlerindeki cümleler bilerek bozulup onarıldı: tek cümlede %97,7–99,8'i, 20 cümlelik metinlerde hepsi onarıldı. ý þ ð harflerini gerçekten kullanan dillerde (İzlandaca, Çekçe, Slovakça, Faroece; 2.511 cümle) 4 cümle yanlışlıkla değişti, 20 cümlelik metinlerde hiçbiri. Eşik bu cümlelere bakılarak seçildi; bağımsız bir test değildir.
 
 **0.3.0** (9 Aralık 2026) — bazı Türkçe harfleri eksik metin, yapı koruma, isteğe bağlı şapkalı harfler, iki işaret seviyesi, internetsiz sayfa. Test setlerinde ölçüldü (akademik / günlük / haber); ölçümün tamamı `bench/results/2026-12-09_harfiyen_0.3.0_test.txt` dosyasında.

@@ -251,6 +251,10 @@
   {
    "in": "bende geliyorum",
    "out": "bende geliyorum"
+  },
+  {
+   "in": "cok sikiliyom, yarin gitcez, sonra arayacagim",
+   "out": "çok sıkılıyom, yarın gitcez, sonra arayacağım"
   }
  ]
 }

@@ -27,11 +27,13 @@ func keyCode(for letter: String, fallback: CGKeyCode) -> CGKeyCode {
 }
 
 /// ⌘ + key, sent to whichever app is in front.
-func pressCommand(_ key: CGKeyCode) {
+func pressCommand(_ key: CGKeyCode) { press(key, .maskCommand) }
+
+func press(_ key: CGKeyCode, _ flags: CGEventFlags) {
     let source = CGEventSource(stateID: .combinedSessionState)
     for down in [true, false] {
         let event = CGEvent(keyboardEventSource: source, virtualKey: key, keyDown: down)
-        event?.flags = .maskCommand
+        event?.flags = flags
         event?.post(tap: .cghidEventTap)
     }
 }
@@ -84,6 +86,10 @@ func spin(until done: () -> Bool, limit: TimeInterval) {
     while !done() && Date() < end { RunLoop.current.run(until: Date().addingTimeInterval(0.02)) }
 }
 
+/// Apps where ⌥⇧↑ does something else (a terminal gets an escape sequence, an editor doubles the line): there only a real selection counts.
+let selectionOnly = ["com.apple.Terminal", "com.googlecode.iterm2", "com.mitchellh.ghostty", "net.kovidgoyal.kitty", "org.alacritty",
+                     "com.github.wez.wezterm", "dev.warp.Warp-Stable", "com.microsoft.VSCode", "com.todesktop.230313mzl4w4u92", "dev.zed.Zed"]
+
 /// Copy, restore, paste, put the old clipboard back. Returns what happened, for the log (never the text itself).
 func fixSelection(with engine: Engine) -> String {
     let pboard = NSPasteboard.general
@@ -92,18 +98,28 @@ func fixSelection(with engine: Engine) -> String {
     let before = pboard.changeCount
     pressCommand(keyCode(for: "c", fallback: CGKeyCode(kVK_ANSI_C)))
     spin(until: { pboard.changeCount != before }, limit: 1)
-    guard pboard.changeCount != before else { NSSound.beep(); return "nothing copied (no selection, or ⌘C did not reach the app)" }
+    var typed = false                                                        // true: we selected it, not the user
+    if pboard.changeCount == before, !selectionOnly.contains(NSWorkspace.shared.frontmostApplication?.bundleIdentifier ?? "") {
+        press(CGKeyCode(kVK_UpArrow), [.maskAlternate, .maskShift, .maskNumericPad, .maskSecondaryFn])      // select back to the start of the paragraph
+        typed = true
+        spin(until: { false }, limit: 0.08)
+        pressCommand(keyCode(for: "c", fallback: CGKeyCode(kVK_ANSI_C)))
+        spin(until: { pboard.changeCount != before }, limit: 1)
+    }
+    /// Our own selection goes away again, with the cursor back at its end.
+    func release() { if typed { press(CGKeyCode(kVK_RightArrow), [.maskNumericPad, .maskSecondaryFn]) } }
+    guard pboard.changeCount != before else { release(); NSSound.beep(); return "nothing copied (no text before the cursor, or ⌘C did not reach the app)" }
     spin(until: { false }, limit: 0.08)                                      // the app may still be adding forms
-    let types = (pboard.types ?? []).map { $0.rawValue }.joined(separator: " ")
+    let types = (typed ? "(no selection: paragraph) " : "") + (pboard.types ?? []).map { $0.rawValue }.joined(separator: " ")
     // Restore on a private pasteboard, then offer the result on the clipboard lazily.
     let work = NSPasteboard.withUniqueName()
     defer { work.releaseGlobally() }
     put(snapshot(of: pboard), on: work)
     switch restoreContents(of: work, with: engine) {
     case .unreadable:
-        NSSound.beep(); put(old, on: pboard); return "copied, but no text in it: " + types
+        release(); NSSound.beep(); put(old, on: pboard); return "copied, but no text in it: " + types
     case .same:
-        put(old, on: pboard); return "nothing to change (" + types + ")"
+        release(); put(old, on: pboard); return "nothing to change (" + types + ")"
     case .changed:
         break
     }

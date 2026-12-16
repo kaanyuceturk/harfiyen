@@ -57,6 +57,11 @@ _DOTTED_TR = {'A.S': 'A.Ş', 'M.O': 'M.Ö'}
 _STRUCTURE = re.compile(r'\\(?:cite[A-Za-z]*|[a-z]*ref|label|begin|end|usepackage|documentclass|includegraphics|input|include'
                         r'|bibliography|bibliographystyle|url|href)\*?(?:\[[^\]\n]*\])*\{[^}\n]*\}'
                         r'|\\[A-Za-z]+|</?[A-Za-z][^<>\n]*>|&#?[A-Za-z0-9]+;|#[A-Za-z0-9_çğıöşüÇĞİÖŞÜ]+|`[^`\n]+`')
+# everyday spellings of verb endings -> the written one ("gidiyom" -> "gidiyorum"): the stem's letters are learned from the
+# written form, the ending stays as typed
+_SPOKEN = [(a, b) for a, b in (x.split('>') for x in (
+    'yosunuz>yorsunuz yosun>yorsun yolar>yorlar yodum>yordum yodun>yordun yodu>yordu yom>yorum yon>yorsun yoz>yoruz yo>yor '
+    'cam>acagim cem>ecegim caz>acagiz cez>ecegiz cak>acak cek>ecek').split())]
 # a chunk that is a file name or a path
 _FILE = re.compile(r'^(?:[A-Za-z]:\\|~?/|\.\.?/)|\.(?:json|txt|py|js|ts|html?|css|md|pdf|docx?|xlsx?|pptx?|csv|png|jpe?g|gif|svg|zip|exe|sh'
                    r'|ya?ml|xml|log|ini|cfg|tex|bib)[,;:!?)]*$', re.I)
@@ -577,6 +582,33 @@ class Harfiyen:
             out[s:e] = new
         return ''.join(out), count
 
+    def _spoken(self, key):
+        """The form of an everyday verb spelling ("sikiliyom" -> "sıkılıyom"), or None when it is not one."""
+        for end, written in _SPOKEN:
+            if len(key) > len(end) + 1 and key.endswith(end):
+                stem = key[:-len(end)]
+                tries = [stem]
+                if end[0] == 'c' and stem[-1] in 'iu':        # "yapicam": yapacağım with a vowel of its own
+                    tries.append(stem[:-1])
+                for st in tries:
+                    full = st + written
+                    if full in self.ctx:
+                        continue
+                    if full in self.exceptions:
+                        f = self.exceptions[full]
+                    elif full in self.known:
+                        f = self._pattern(full)
+                    else:
+                        continue
+                    f = f[:len(st)]
+                    if st != stem:
+                        f += _NARROW.get(last_vowel(f), stem[-1])
+                        if key_of(f) != stem:
+                            continue
+                    return f + end
+                return None
+        return None
+
     # ---- main
     def analyze(self, text, force=False, circumflex=False):
         """Returns (restored_text, words). words: one dict per changed or unsure word:
@@ -690,7 +722,10 @@ class Harfiyen:
                 form = self.exceptions[key]
             else:
                 known = key in self.known
-                if not known and len(w) > 1 and all(c in UPPER for c in w):
+                spoken = None if known else self._spoken(key)
+                if spoken is not None and not all(c in UPPER for c in w):
+                    form = spoken
+                elif not known and len(w) > 1 and all(c in UPPER for c in w):
                     pass                      # unknown word in capitals: an abbreviation or a code, leave it
                 elif not known and _ENGLISH_LOOK.search(key):
                     pass                      # unknown word that looks English: leave it

@@ -10,7 +10,12 @@ Catalyst apps) show no Services at all; for those start the program with --stay:
     open -a ~/Library/Services/harfiyen.service --args --stay
 
 It then stays running and listens for ⌃⌥⌘- in every app: copies the selection, restores it, pastes, puts the old
-clipboard back. That needs the Accessibility permission (System Settings > Privacy & Security > Accessibility; on
+clipboard back. Without a selection it takes the paragraph left of the cursor, i.e. what was just typed. To have de/da and
+the apostrophe after names put right too, in both ways of use:
+
+    defaults write io.github.kaanyuceturk.harfiyen tidy -bool true
+
+The key needs the Accessibility permission (System Settings > Privacy & Security > Accessibility; on
 macOS 27 under Device Control and Data Access), again after every new build: the permission belongs to the build.
 
 Needs the Swift compiler of the Xcode Command Line Tools (swiftc). The bundle carries its own copy of the two JS files

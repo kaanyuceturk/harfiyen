@@ -6,6 +6,7 @@ import JavaScriptCore
 final class Engine {
     private let context: JSContext
     private let restoreFunction: JSValue
+    private let tidyFunction: JSValue?
 
     init?(resources: URL) {
         guard let context = JSContext() else { return nil }
@@ -23,6 +24,34 @@ final class Engine {
         }
         guard let f = context.objectForKeyedSubscript("harfiyen")?.objectForKeyedSubscript("restore"), !f.isUndefined else { return nil }
         restoreFunction = f
+        tidyFunction = context.objectForKeyedSubscript("harfiyen")?.objectForKeyedSubscript("tidy")
+    }
+
+    /// Opt-in: also write de/da apart or joined and the apostrophe after names ("Ankarada" -> "Ankara'da").
+    ///     defaults write io.github.kaanyuceturk.harfiyen tidy -bool true
+    /// Looked up at every use, so switching it needs no restart.
+    var tidyWanted: Bool {
+        CommandLine.arguments.contains("--tidy") || CFPreferencesAppSynchronize(kCFPreferencesCurrentApplication) && UserDefaults.standard.bool(forKey: "tidy")
+    }
+
+    /// The places the tidy step changes in a restored text, last one first (so they can be replaced one by one).
+    func tidyEdits(_ text: String) -> [(NSRange, String)] {
+        guard tidyWanted, let words = tidyFunction?.call(withArguments: [text])?.objectForKeyedSubscript("words")?.toArray() as? [[String: Any]] else {
+            context.exception = nil
+            return []
+        }
+        return words.reversed().compactMap { w in
+            guard let s = w["start"] as? Int, let e = w["end"] as? Int, let new = w["restored"] as? String, new != w["original"] as? String else { return nil }
+            return (NSRange(location: s, length: e - s), new)
+        }
+    }
+
+    /// Both steps on plain text.
+    func fix(_ text: String) -> String? {
+        guard let r = restore(text) else { return nil }
+        let out = NSMutableString(string: r)
+        for (range, new) in tidyEdits(r) { out.replaceCharacters(in: range, with: new) }
+        return out as String
     }
 
     func restore(_ text: String) -> String? {
@@ -33,7 +62,8 @@ final class Engine {
 }
 
 /// The same rich text with only the changed letters replaced. nil when the engine failed or changed the length
-/// (it never should: every Turkish letter is one UTF-16 unit, like the letter it replaces).
+/// (it never should: every Turkish letter is one UTF-16 unit, like the letter it replaces). The tidy step, when wanted,
+/// comes after that and replaces whole words; a word takes the formatting of its first letter.
 func restored(_ rich: NSAttributedString, with engine: Engine) -> NSAttributedString? {
     let old = rich.string as NSString
     guard let s = engine.restore(rich.string) else { return nil }
@@ -43,6 +73,7 @@ func restored(_ rich: NSAttributedString, with engine: Engine) -> NSAttributedSt
     for i in 0..<old.length where old.character(at: i) != new.character(at: i) {
         out.replaceCharacters(in: NSRange(location: i, length: 1), with: new.substring(with: NSRange(location: i, length: 1)))
     }
+    for (range, text) in engine.tidyEdits(s) { out.replaceCharacters(in: range, with: text) }
     return out
 }
 
@@ -70,7 +101,7 @@ func restoreContents(of pboard: NSPasteboard, with engine: Engine, marks: [NSPas
         put(back, .rtf, r.string)
         return r.string == rich.string ? .same : .changed
     }
-    if let s = pboard.string(forType: .string), let r = engine.restore(s) {
+    if let s = pboard.string(forType: .string), let r = engine.fix(s) {
         put(nil, nil, r)
         return r == s ? .same : .changed
     }

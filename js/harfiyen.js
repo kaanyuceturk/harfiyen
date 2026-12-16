@@ -49,6 +49,11 @@
   /* markup and code that is left alone wherever it stands: LaTeX commands (and the label-like argument of a few),
    * HTML tags and entities, hashtags, `code` */
   var STRUCTURE = /\\(?:cite[A-Za-z]*|[a-z]*ref|label|begin|end|usepackage|documentclass|includegraphics|input|include|bibliography|bibliographystyle|url|href)\*?(?:\[[^\]\n]*\])*\{[^}\n]*\}|\\[A-Za-z]+|<\/?[A-Za-z][^<>\n]*>|&#?[A-Za-z0-9]+;|#[A-Za-z0-9_çğıöşüÇĞİÖŞÜ]+|`[^`\n]+`/g;
+  /* everyday spellings of verb endings -> the written one ("gidiyom" -> "gidiyorum"): the stem's letters are learned from the
+   * written form, the ending stays as typed */
+  var SPOKEN = ('yosunuz>yorsunuz yosun>yorsun yolar>yorlar yodum>yordum yodun>yordun yodu>yordu yom>yorum yon>yorsun yoz>yoruz yo>yor ' +
+    'cam>acagim cem>ecegim caz>acagiz cez>ecegiz cak>acak cek>ecek').split(' ').map(function (x) { return x.split('>'); });
+  var NARROW = { a: 'ı', 'ı': 'ı', e: 'i', i: 'i', o: 'u', u: 'u', 'ö': 'ü', 'ü': 'ü' };
   /* a chunk that is a file name or a path */
   var FILE = /^(?:[A-Za-z]:\\|~?\/|\.\.?\/)|\.(?:json|txt|py|js|ts|html?|css|md|pdf|docx?|xlsx?|pptx?|csv|png|jpe?g|gif|svg|zip|exe|sh|ya?ml|xml|log|ini|cfg|tex|bib)[,;:!?)]*$/i;
   /* a chunk whose Turkish letters were garbled by a wrong code page ("yanlýþ", "TÃ¼rkÃ§e") */
@@ -416,7 +421,7 @@
     for (var i = 0; i < suffix.length && !sv; i++) if (VOWELS.indexOf(suffix[i]) >= 0) sv = suffix[i];
     if (v !== '-' && c !== 'l') {
       if (('aıou'.indexOf(v) >= 0) !== ('aıou'.indexOf(sv) >= 0)) return false;
-      if ('ıiuü'.indexOf(sv) >= 0 && { a: 'ı', 'ı': 'ı', e: 'i', i: 'i', o: 'u', u: 'u', 'ö': 'ü', 'ü': 'ü' }[v] !== sv) return false;
+      if ('ıiuü'.indexOf(sv) >= 0 && NARROW[v] !== sv) return false;
     }
     if (open ? VOWELS.indexOf(suffix[0]) >= 0 : (suffix[0] === 'y' || (suffix[0] === 'n' && suffix[1] !== 'd'))) return false;
     if (suffix[0] === 'd' || suffix[0] === 't') return (TIDY_HARD.indexOf(c) >= 0) === (suffix[0] === 't');
@@ -451,6 +456,31 @@
       pos = e;
     }
     return { text: out + text.slice(pos), count: count };
+  };
+
+  /* The form of an everyday verb spelling ("sikiliyom" -> "sıkılıyom"), or null when it is not one. */
+  Harfiyen.prototype._spoken = function (key) {
+    for (var i = 0; i < SPOKEN.length; i++) {
+      var end = SPOKEN[i][0];
+      if (!(key.length > end.length + 1 && key.slice(-end.length) === end)) continue;
+      var stem = key.slice(0, -end.length), tries = [stem];
+      if (end[0] === 'c' && 'iu'.indexOf(stem[stem.length - 1]) >= 0) tries.push(stem.slice(0, -1));   /* "yapicam": yapacağım with a vowel of its own */
+      for (var j = 0; j < tries.length; j++) {
+        var st = tries[j], full = st + SPOKEN[i][1], f;
+        if (this.ctx.has(full)) continue;
+        if (this.exceptions.has(full)) f = this.exceptions.get(full);
+        else if (this.known.has(full)) f = this._pattern(full);
+        else continue;
+        f = f.slice(0, st.length);
+        if (st !== stem) {
+          f += NARROW[lastVowel(f)] || stem[stem.length - 1];
+          if (keyOf(f) !== stem) continue;
+        }
+        return f + end;
+      }
+      return null;
+    }
+    return null;
   };
 
   /* Returns {text, words}. words: one entry per changed or unsure word:
@@ -535,8 +565,10 @@
       } else if (this.exceptions.has(key)) {
         form = this.exceptions.get(key);
       } else {
-        var known = this.known.has(key);
-        if (!known && w.length > 1 && allUpper(w)) {
+        var known = this.known.has(key), spoken = known ? null : this._spoken(key);
+        if (spoken !== null && !allUpper(w)) {
+          form = spoken;
+        } else if (!known && w.length > 1 && allUpper(w)) {
           /* unknown word in capitals: an abbreviation or a code, leave it */
         } else if (!known && ENGLISH_LOOK.test(key)) {
           /* unknown word that looks English: leave it */
