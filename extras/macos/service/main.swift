@@ -63,8 +63,16 @@ if args.count >= 4 && args[1] == "--rtf" {
     exit(0)
 }
 
+if args.count >= 3 && args[1] == "--edits" {        // tests: the single replacements, and whether the automatic mode would leave the text alone
+    let e = engine.edits(args[2])
+    print(engine.looksForeign(args[2]) ? "foreign" : "turkish", e.map { "\($0.old)>\($0.new)" }.reversed().joined(separator: " "))
+    print(applying(e, to: args[2]), applying(inverse(e), to: applying(e, to: args[2])) == args[2], lastSentenceStart(args[2] as NSString), separator: " | ")
+    exit(0)
+}
+
 let app = NSApplication.shared
-app.setActivationPolicy(.prohibited)             // no Dock icon, no window, never in front
+app.setActivationPolicy(stay ? .accessory : .prohibited)      // no Dock icon, no window; with --stay a menu bar sign
+var menu: Menu?
 let provider = Provider(engine: engine)
 let port = (Bundle.main.object(forInfoDictionaryKey: "HarfiyenPortName") as? String) ?? "harfiyen"
 NSRegisterServicesProvider(provider, port)
@@ -77,6 +85,15 @@ if stay {
         guard mayPressKeys(ask: false) else { NSSound.beep(); note("key in \(front): no Accessibility permission"); return }
         note("key in \(front): " + fixSelection(with: engine))
     }
+    let watcher = Watcher(engine: engine)
+    let sign = Menu(watcher, engine)
+    menu = sign
+    watcher.changed = { sign.refresh() }
+    func listen() {                              // the permission can come later
+        if watcher.start() { sign.refresh(); note("listening for sentence ends and right ⌥; automatic in: " + Watcher.autoApps.joined(separator: " ")) }
+        else { DispatchQueue.main.asyncAfter(deadline: .now() + 3) { listen() } }
+    }
+    listen()
 }
 provider.quitWhenIdle()
 app.run()

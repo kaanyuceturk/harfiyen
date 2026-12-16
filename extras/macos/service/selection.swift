@@ -34,6 +34,7 @@ func press(_ key: CGKeyCode, _ flags: CGEventFlags) {
     for down in [true, false] {
         let event = CGEvent(keyboardEventSource: source, virtualKey: key, keyDown: down)
         event?.flags = flags
+        event?.setIntegerValueField(.eventSourceUserData, value: ownEvent)
         event?.post(tap: .cghidEventTap)
     }
 }
@@ -43,7 +44,7 @@ func press(_ key: CGKeyCode, _ flags: CGEventFlags) {
 func waitForModifierKeysUp(limit: TimeInterval) {
     let held: CGEventFlags = [.maskCommand, .maskControl, .maskAlternate, .maskShift]
     let end = Date().addingTimeInterval(limit)
-    while Date() < end && !CGEventSource.flagsState(.combinedSessionState).intersection(held).isEmpty { usleep(20_000) }
+    while Date() < end && !CGEventSource.flagsState(.combinedSessionState).intersection(held).isEmpty { RunLoop.current.run(until: Date().addingTimeInterval(0.02)) }   // not asleep: key events pass through this program (auto.swift)
 }
 
 typealias ClipboardCopy = [[(NSPasteboard.PasteboardType, Data)]]

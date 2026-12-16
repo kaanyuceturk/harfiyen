@@ -67,6 +67,14 @@ Bazı uygulamalar (örneğin WhatsApp) Services menüsü göstermez. Onlar için
 
 Böyle başlatılınca her uygulamada ⌃⌥⌘- tuşunu dinler: seçimi ⌘C ile kopyalar, düzeltir, ⌘V ile yapıştırır ve panodaki eski içeriği geri koyar. Seçim yoksa imlecin solundaki paragrafı, yani az önce yazdığınızı düzeltir (Terminal ve kod editörlerinde yalnızca seçimle). de/da ve kesme işareti de düzelsin isterseniz: `defaults write io.github.kaanyuceturk.harfiyen tidy -bool true`. Başka bir uygulamada tuşa basabilmesi için bir kez izin gerekir: System Settings > Privacy & Security > Accessibility (macOS 27'de Privacy & Security > Device Control and Data Access altında). İzin derlemeye bağlıdır: servisi yeniden derleyince yeniden verilir.
 
+### Yazarken otomatik
+
+`--stay` ile açıkken menü çubuğunda **ğ** durur. Menüden bir uygulama için "içinde otomatik"i açarsanız, orada cümle bitince (`. ! ?` ve boşluk, Enter ya da kısa bir duraklama) cümle kendiliğinden düzelir; yalnızca değişen yerler değiştirilir, biçim kalır. Hiçbir uygulamada baştan açık değildir; Terminal ve kod editörlerinde çalışmaz.
+
+**Sağ ⌥ tuşuna tek başına dokunmak** son düzeltmeyi geri alır; geri alınacak bir şey yoksa imlecin solundaki paragrafı (ya da seçimi) düzeltir. Geri aldığınız cümleye otomatik mod bir daha dokunmaz.
+
+Gizlilik: yazdığınız tuşlar biriktirilmez. Cümle bitince imlecin solundaki metin Accessibility arayüzünden okunur, bellekte düzeltilir; diske ya da internete yazılmaz. Metni okunamayan alana dokunulmaz.
+
 ## Doğruluk
 
 Doğru yazılmış metnin Türkçe harfleri silinip araca geri düzelttirildi. Test metinleri eğitimde kullanılmadı; ayarlar ayrı geliştirme setlerinde yapıldı. Ölçüm: 9 Aralık 2026, sürüm 0.3.0 (0.2.0: 7 Aralık).

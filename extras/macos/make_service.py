@@ -15,6 +15,7 @@ the apostrophe after names put right too, in both ways of use:
 
     defaults write io.github.kaanyuceturk.harfiyen tidy -bool true
 
+With --stay there is also a sign in the menu bar (ğ), an automatic mode per app and the right ⌥ key (service/auto.swift).
 The key needs the Accessibility permission (System Settings > Privacy & Security > Accessibility; on
 macOS 27 under Device Control and Data Access), again after every new build: the permission belongs to the build.
 
@@ -62,7 +63,7 @@ def main(argv):
         'CFBundlePackageType': 'APPL',
         'CFBundleShortVersionString': version,
         'CFBundleVersion': version,
-        'LSBackgroundOnly': True,
+        'LSUIElement': True,
         'LSMinimumSystemVersion': '11.0',
         'HarfiyenPortName': a.name,
         'NSServices': [{

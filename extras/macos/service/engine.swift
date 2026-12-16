@@ -7,6 +7,7 @@ final class Engine {
     private let context: JSContext
     private let restoreFunction: JSValue
     private let tidyFunction: JSValue?
+    private let analyzeFunction: JSValue?
 
     init?(resources: URL) {
         guard let context = JSContext() else { return nil }
@@ -24,6 +25,7 @@ final class Engine {
         }
         guard let f = context.objectForKeyedSubscript("harfiyen")?.objectForKeyedSubscript("restore"), !f.isUndefined else { return nil }
         restoreFunction = f
+        analyzeFunction = context.objectForKeyedSubscript("harfiyen")?.objectForKeyedSubscript("analyze")
         tidyFunction = context.objectForKeyedSubscript("harfiyen")?.objectForKeyedSubscript("tidy")
     }
 
@@ -44,6 +46,35 @@ final class Engine {
             guard let s = w["start"] as? Int, let e = w["end"] as? Int, let new = w["restored"] as? String, new != w["original"] as? String else { return nil }
             return (NSRange(location: s, length: e - s), new)
         }
+    }
+
+    /// Every place the two steps change, as separate replacements in the given text, last one first.
+    func edits(_ text: String) -> [Edit] {
+        guard let r = restore(text) else { return [] }
+        let old = text as NSString, new = r as NSString
+        guard old.length == new.length else { return [] }
+        var out = tidyEdits(r).map { Edit(range: $0.0, old: old.substring(with: $0.0), new: $0.1) }
+        let taken = out.map { $0.range }
+        var i = 0
+        while i < old.length {
+            guard old.character(at: i) != new.character(at: i) else { i += 1; continue }
+            var j = i + 1
+            while j < old.length && old.character(at: j) != new.character(at: j) { j += 1 }
+            let range = NSRange(location: i, length: j - i)
+            if !taken.contains(where: { NSIntersectionRange($0, range).length > 0 }) {
+                out.append(Edit(range: range, old: old.substring(with: range), new: new.substring(with: range)))
+            }
+            i = j
+        }
+        return out.sorted { $0.range.location > $1.range.location }
+    }
+
+    /// Nobody looks at the marks while typing: a sentence whose words are mostly unknown is rather another language.
+    func looksForeign(_ text: String) -> Bool {
+        guard let words = analyzeFunction?.call(withArguments: [text])?.objectForKeyedSubscript("words")?.toArray() as? [[String: Any]] else { return true }
+        let unsure = words.filter { ($0["unsure"] as? Bool) == true }.count
+        let all = text.split(whereSeparator: { !$0.isLetter && !"'’".contains($0) }).filter { $0.count > 1 }.count
+        return all >= 2 && unsure * 2 >= all + 1
     }
 
     /// Both steps on plain text.

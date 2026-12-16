@@ -69,6 +69,14 @@ Some apps (WhatsApp, for one) show no Services menu. For those, start the servic
 
 Started this way it listens for ⌃⌥⌘- in every app: it copies the selection with ⌘C, restores it, pastes with ⌘V and puts the old clipboard contents back. Without a selection it takes the paragraph left of the cursor, i.e. what you just typed (in Terminal and code editors only a selection). To have de/da and apostrophes put right too: `defaults write io.github.kaanyuceturk.harfiyen tidy -bool true`. Pressing keys in another app needs a one-time permission: System Settings > Privacy & Security > Accessibility (on macOS 27 under Privacy & Security > Device Control and Data Access). The permission belongs to the build: it has to be given again after the service is rebuilt.
 
+### While you type
+
+With `--stay` a **ğ** sits in the menu bar. Switch on "… içinde otomatik" (automatic in …) there for an app, and each sentence is restored when it ends (`. ! ?` and a space, Return, or a short pause); only the changed places are replaced, the formatting stays. No app is switched on from the start; it does not work in Terminal and code editors.
+
+**Tapping the right ⌥ key alone** takes the last change back; with nothing to take back it restores the paragraph left of the cursor (or the selection). The automatic mode does not touch a sentence again that you took back.
+
+Privacy: the keys you type are not collected. When a sentence ends, the text left of the cursor is read through the Accessibility interface and restored in memory; nothing is written to disk or sent anywhere. A field whose text cannot be read is left alone.
+
 ## Accuracy
 
 Correctly written text had its Turkish letters stripped and was given to each tool to restore. The test texts were not used for training; settings were chosen on separate development sets. Measured on 9 December 2026, version 0.3.0 (0.2.0 on 7 December).
