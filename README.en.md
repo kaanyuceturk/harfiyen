@@ -9,6 +9,8 @@ Puts the letters ç, ğ, ı, ö, ş, ü back into Turkish text that was typed on
 
 Pure Python and pure JavaScript with identical output, no dependencies, 3 MB of data, runs offline and in the browser.
 
+> **Beta.** This branch holds what is new since 0.3.0: de/da and apostrophes, repair of garbled letters and subtitles, restoring while you type on macOS. The automatic mode is new and has hardly been tried in real apps yet. Stable version: [main](https://github.com/kaanyuceturk/harfiyen/tree/main). The live page is the stable version too; to try the beta, download this branch and open `web/index.html`.
+
 ## What it does
 
 - Decides by looking at the sentence: `Dedem gecen yil oldu` → **öldü** ("my grandfather died last year"), `Cok iyi oldu` → **oldu** ("it went very well"); `Su kitabi ver` → **Şu** ("that book"), `su icmek` → **su** ("to drink water").

@@ -7,6 +7,8 @@
     Cok guzel bir gun gecirdik, Istanbul'da hava sicakti.
     Çok güzel bir gün geçirdik, İstanbul'da hava sıcaktı.
 
+> **Beta.** Bu kolda 0.3.0'dan sonraki yenilikler var: de/da ve kesme işareti, bozuk harf ve altyazı onarımı, macOS'ta yazarken otomatik düzeltme. Otomatik mod yenidir ve uygulamalarda henüz az denendi. Kararlı sürüm: [main](https://github.com/kaanyuceturk/harfiyen/tree/main). Canlı sayfa da kararlı sürümdür; betayı denemek için bu kolu indirip `web/index.html` dosyasını açın.
+
 ## Ne yapar
 
 - Cümleye bakarak karar verir: `Dedem gecen yil oldu` → **öldü**, `Cok iyi oldu` → **oldu**; `Su kitabi ver` → **Şu**, `su icmek` → **su**.
