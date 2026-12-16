@@ -15,10 +15,15 @@
   var CLOSERS = '"\'”’)]»';
   var QUOTE_ENDS = '"”»';
   var FOREIGN_LETTERS = 'qwx';
+  var WRAP_MIN = 15;                   /* shortest line that can be the first part of a wrapped sentence */
   /* frequent English words that are not Turkish words: a sentence where they are a quarter of the words is left alone */
   var ENGLISH = new Set(('the and of to for with this that are was you have from by or we they his will would what which there ' +
     'their but all were been your if my she its our who how when where why than then them these those ' +
     'about into over after before because could should does did being more most some any').split(' '));
+  /* English words that are also Turkish ones or too short to tell: a short sentence made only of these and the words above
+   * ("Is this ok") is English */
+  var ENGLISH_TOO = new Set(('a i is it in on at an as am be he me no not so do can us up ok yes good go see has had did one new ' +
+    'here now just like know want time right very much thanks please').split(' '));
   var ASCII_UP = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ', ASCII_LO = 'abcdefghijklmnopqrstuvwxyz';
   var FOLD = {}, LOWER = {}, UPCHAR = {};
   for (var q = 0; q < 26; q++) { FOLD[ASCII_UP[q]] = ASCII_LO[q]; LOWER[ASCII_UP[q]] = ASCII_LO[q]; UPCHAR[ASCII_LO[q]] = ASCII_UP[q]; }
@@ -97,10 +102,17 @@
   }
   /* Does a sentence end in text[a:b], the gap between two words? Yes at ! ? or a line end, and at a full stop
    * that is followed by a space (closing quotes may stand in between) and does not follow a digit ("19. yuzyil"). */
+  /* Is the line end at j, in the gap text[a:b] between two words, only a wrapped line? Yes when nothing but spaces
+   * and perhaps a comma stand in the gap, the next line goes on in lower case and the line before is not short
+   * (a short one is rather an item of a list). */
+  function isWrap(text, a, b, j) {
+    return b < text.length && LOWER_LETTERS.indexOf(text[b]) >= 0 && /^[ \t\r]*,?\n[ \t\r]*$/.test(text.slice(a, b)) &&
+      j - (j > 0 ? text.lastIndexOf('\n', j - 1) + 1 : 0) >= WRAP_MIN;
+  }
   function isBreak(text, a, b) {
     for (var j = a; j < b; j++) {
       var c = text[j];
-      if (c === '!' || c === '?' || c === '\n') return true;
+      if (c === '!' || c === '?' || (c === '\n' && !isWrap(text, a, b, j))) return true;
       if (c === '.' && !(text[j - 1] >= '0' && text[j - 1] <= '9')) {
         var k = j + 1;
         while (k < b && CLOSERS.indexOf(text[k]) >= 0) k++;
@@ -266,12 +278,13 @@
     var flags = [], i, j;
     for (i = 0; i < toks.length; i++) flags.push(0);
     for (i = 0; i < sents.length; i++) {
-      var start = sents[i][0], end = sents[i][1], n = end - start, t = 0, f = 0;
+      var start = sents[i][0], end = sents[i][1], n = end - start, t = 0, f = 0, g = 0;
       for (j = start; j < end; j++) {
         if (hasAny(toks[j][2], TR_CHARS)) t++;
         if (ENGLISH.has(keys[j])) f++;
+        if (ENGLISH_TOO.has(keys[j])) g++;
       }
-      var kind = (f >= 3 && f * 4 >= n) ? 2 : (t >= 1 && t * 6 >= n) ? 1 : 0;
+      var kind = ((f >= 3 && f * 4 >= n) || (f >= 1 && n >= 2 && f + g === n)) ? 2 : (t >= 1 && t * 6 >= n) ? 1 : 0;
       if (kind) for (j = start; j < end; j++) flags[j] = kind;
     }
     return flags;
@@ -280,8 +293,9 @@
     var out = [], m;
     CHUNK.lastIndex = 0;
     while ((m = CHUNK.exec(text)) !== null) {
-      var c = m[0];
-      if (c.indexOf('@') >= 0 || c.indexOf('://') >= 0 || c.toLowerCase().indexOf('www.') === 0 || DOMAIN.test(c) || FILE.test(c) || MOJIBAKE.test(c)) out.push([m.index, m.index + c.length, 0]);
+      var c = m[0], cut = c.indexOf('](');
+      if (cut > 0 && c.slice(0, cut).indexOf('://') < 0) out.push([m.index + cut + 1, m.index + c.length, 0]);   /* markdown link: the address is left alone, its text is not */
+      else if (c.indexOf('@') >= 0 || c.indexOf('://') >= 0 || c.toLowerCase().indexOf('www.') === 0 || DOMAIN.test(c) || FILE.test(c) || MOJIBAKE.test(c)) out.push([m.index, m.index + c.length, 0]);
       else if (DOTTED.test(c)) out.push([m.index, m.index + c.length, 1]);
     }
     var extra = [];

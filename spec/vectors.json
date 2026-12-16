@@ -210,6 +210,18 @@
   {
    "in": "yanlýþ yazildi",
    "out": "yanlýþ yazıldı"
+  },
+  {
+   "in": "Dedem gecen yil\noldu, cok uzulduk.",
+   "out": "Dedem geçen yıl\nöldü, çok üzüldük."
+  },
+  {
+   "in": "Is this ok? Tamam mi, oldu mu?",
+   "out": "Is this ok? Tamam mı, oldu mu?"
+  },
+  {
+   "in": "[buraya tikla](https://ornek.com/cok-guzel) sonra cik",
+   "out": "[buraya tıkla](https://ornek.com/cok-guzel) sonra çık"
   }
  ]
 }

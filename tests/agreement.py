@@ -19,7 +19,7 @@ src = list(ud(W, ['boun-dev', 'imst-dev'])) + td + nd
 rng.shuffle(src)
 extras = [' www.ornek.com.tr ', ' ali@ornek.com ', " 2024'un ", " ABD'nin ", ' T.C. ', ' (cok) ', ' "isik" ', ' "son arzu"su ', ' «kitap»tan ',
           ' \\cite{yuret2010} ', ' \\textbf{cok} ', ' <a href="/iletisim">Iletisim</a> ', ' &nbsp; ', ' #gununsozu ', ' `git push` ',
-          ' config.json ', ' C:\\Users\\isim\\dosya.txt ', ' yanlýþ ', ' TÃ¼rkÃ§e ', ' overfitting ', ' duzel-\ntilmis ', '\n', ' 😀 ', ' café ', ' ISIK ', " 5'i "]
+          ' config.json ', ' C:\\Users\\isim\\dosya.txt ', ' yanlýþ ', ' TÃ¼rkÃ§e ', ' overfitting ', ' duzel-\ntilmis ', '\n', ' 😀 ', ' [buraya tikla](https://ornek.com/isik) ', '. Is this ok? ', '\r\n', ',\n', ' café ', ' ISIK ', " 5'i "]
 inputs = []
 for i, s in enumerate(src[:N]):
     m = i % 8
@@ -29,6 +29,10 @@ for i, s in enumerate(src[:N]):
     elif m == 3: t = asciify(s).upper()
     elif m == 4:
         ws = asciify(s).split(' '); ws.insert(rng.randrange(len(ws) + 1), rng.choice(extras).strip() or '\n'); t = ' '.join(ws)
+    elif m == 5 and i % 16 < 8:      # wrapped lines of changing length
+        ws = asciify(s).split(' ')
+        for k in range(rng.randrange(1, 6), len(ws), 5): ws[k - 1] += '\n'
+        t = ' '.join(ws).replace('\n ', '\n')
     elif m == 5: t = asciify(s) + ' ' + asciify(src[(i * 7) % len(src)])
     elif m == 6: t = s.translate(GERMAN)
     else: t = s.translate(NO_DOTLESS)

@@ -20,10 +20,15 @@ SPACES = ' \t\r\n\u00a0'
 CLOSERS = '"\'”’)]»'
 QUOTE_ENDS = '"”»'
 FOREIGN_LETTERS = frozenset('qwx')
+WRAP_MIN = 15                        # shortest line that can be the first part of a wrapped sentence
 # frequent English words that are not Turkish words: a sentence where they are a quarter of the words is left alone
 ENGLISH = frozenset('the and of to for with this that are was you have from by or we they his will would what which there '
                     'their but all were been your if my she its our who how when where why than then them these those '
                     'about into over after before because could should does did being more most some any'.split())
+# English words that are also Turkish ones or too short to tell: a short sentence made only of these and the words above
+# ("Is this ok") is English
+ENGLISH_TOO = frozenset('a i is it in on at an as am be he me no not so do can us up ok yes good go see has had did one new '
+                        'here now just like know want time right very much thanks please'.split())
 
 _ASCII_UP = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ'
 _ASCII_LO = 'abcdefghijklmnopqrstuvwxyz'
@@ -43,6 +48,7 @@ _KEYS_OF = {'ç': 'çÇ', 'ğ': 'ğĞ', 'ı': 'ıİ', 'ö': 'öÖ', 'ş': 'şŞ'
 
 _DOMAIN = re.compile(r'^[A-Za-z0-9_.-]+\.(com|net|org|edu|gov|io|tr|co|info|biz|me|app|dev|ai|de|uk|ru|fr|eu|tv)(\.[A-Za-z]{2})?([/:?#].*)?$', re.I)
 _DOTTED = re.compile(r'^[^\W\d_]{1,2}(\.[^\W\d_]{1,2})+\.?[,;:!?)]*$')
+_WRAP_GAP = re.compile(r'[ \t\r]*,?\n[ \t\r]*\Z')
 _CHUNK = re.compile(r'\S+')
 # dotted abbreviations whose plain spelling stands for a Turkish one: A.S. -> A.Ş. (company), M.O. -> M.Ö. (BC)
 _DOTTED_TR = {'A.S': 'A.Ş', 'M.O': 'M.Ö'}
@@ -133,12 +139,21 @@ def glued_stem(text, toks, i):
     return None
 
 
+def is_wrap(text, a, b, j):
+    """Is the line end at j, in the gap text[a:b] between two words, only a wrapped line? Yes when nothing but spaces
+    and perhaps a comma stand in the gap, the next line goes on in lower case and the line before is not short
+    (a short one is rather an item of a list)."""
+    return (b < len(text) and text[b] in _LOWER_LETTERS and _WRAP_GAP.match(text[a:b]) is not None
+            and j - (text.rfind('\n', 0, j) + 1) >= WRAP_MIN)
+
+
 def is_break(text, a, b):
     """Does a sentence end in text[a:b], the gap between two words? Yes at ! ? or a line end, and at a full stop
-    that is followed by a space (closing quotes may stand in between) and does not follow a digit ("19. yuzyil")."""
+    that is followed by a space (closing quotes may stand in between) and does not follow a digit ("19. yuzyil").
+    A line end inside a wrapped sentence (subtitles, e-mail) does not count: see is_wrap."""
     for j in range(a, b):
         c = text[j]
-        if c == '!' or c == '?' or c == '\n':
+        if c == '!' or c == '?' or (c == '\n' and not is_wrap(text, a, b, j)):
             return True
         if c == '.' and not '0' <= text[j - 1] <= '9':
             k = j + 1
@@ -338,7 +353,8 @@ class Harfiyen:
             n = end - start
             t = sum(1 for j in range(start, end) if any(c in TR_CHARS for c in toks[j][2]))
             f = sum(1 for j in range(start, end) if keys[j] in ENGLISH)
-            kind = 2 if (f >= 3 and f * 4 >= n) else 1 if (t >= 1 and t * 6 >= n) else 0
+            g = sum(1 for j in range(start, end) if keys[j] in ENGLISH_TOO)
+            kind = 2 if (f >= 3 and f * 4 >= n) or (f >= 1 and n >= 2 and f + g == n) else 1 if (t >= 1 and t * 6 >= n) else 0
             if kind:
                 for j in range(start, end):
                     flags[j] = kind
@@ -352,7 +368,10 @@ class Harfiyen:
         for m in _CHUNK.finditer(text):
             c = m.group()
             low = c.lower()
-            if '@' in c or '://' in c or low.startswith('www.') or _DOMAIN.match(c) or _FILE.search(c) or _MOJIBAKE.search(c):
+            cut = c.find('](')
+            if cut > 0 and '://' not in c[:cut]:       # markdown link: the address is left alone, its text is not
+                out.append((m.start() + cut + 1, m.end(), 0))
+            elif '@' in c or '://' in c or low.startswith('www.') or _DOMAIN.match(c) or _FILE.search(c) or _MOJIBAKE.search(c):
                 out.append((m.start(), m.end(), 0))
             elif _DOTTED.match(c):
                 out.append((m.start(), m.end(), 1))
