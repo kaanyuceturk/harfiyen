@@ -1,4 +1,4 @@
-"""Command line: python -m harfiyen [--force] [--mark] [--circumflex] [--repair] [--words FILE] [text ...]   (reads standard input when no text is given)"""
+"""Command line: python -m harfiyen [--force] [--mark] [--circumflex] [--repair] [--tidy] [--words FILE] [text ...]   (reads standard input when no text is given)"""
 import argparse
 import sys
 
@@ -13,6 +13,8 @@ def main(argv=None):
     ap.add_argument('--circumflex', action='store_true', help='write â î û where careful writers do (hâlâ, kâğıt, askerî)')
     ap.add_argument('--repair', action='store_true', help='first repair letters garbled by a wrong code page (yanlýþ); '
                     'standard input may be UTF-8, UTF-16 or Turkish Windows')
+    ap.add_argument('--tidy', action='store_true', help="also write de/da apart or joined and the apostrophe after names "
+                    "(bende geldim -> ben de geldim, Ankarada -> Ankara'da)")
     ap.add_argument('--words', metavar='FILE', help='personal dictionary: one word per line, always written that way')
     a = ap.parse_args(argv)
     h = Harfiyen()
@@ -26,7 +28,7 @@ def main(argv=None):
             for w in reversed(words):
                 if w['unsure']:
                     out = out[:w['end']] + '?' + out[w['end']:]
-        return out
+        return h.tidy(out)[0] if a.tidy else out
 
     if a.text:
         t = ' '.join(a.text)

@@ -289,6 +289,83 @@ class Patterns:
         return ''.join(out)
 
 
+# ---- tidy: de/da and the apostrophe
+_TIDY_TOKEN = re.compile('[' + LETTERS + "]+(?:['’][" + LETTERS + r']+)?|[.!?,;:…"”“()\n]|[0-9]+')
+_TIDY_PARTICLES = ('de', 'da', 'te', 'ta')
+_TIDY_HARD = 'fstkçşhp'
+_TIDY_ENDS = '.!?…\n'
+_TIDY_SUFFIXES = ('nin nın nun nün in ın un ün da de ta te dan den tan ten nda nde ndan nden a e ya ye na ne ı i u ü yı yi yu yü '
+                  'nı ni nu nü la le yla yle daki deki taki teki ndaki ndeki dır dir dur dür tır tir tur tür').split(' ')
+# Scores are sums of weights, 16 = one unit of log odds. Below the first limit nothing changes, between the two the change is marked;
+# between TIDY_ASK and TIDY_SPLIT the word stays ("oda") and is marked, the other spelling being offered ("o da").
+TIDY_ASK, TIDY_SPLIT, TIDY_SPLIT_SURE, TIDY_JOIN, TIDY_JOIN_SURE = -8, 16, 64, 80, 112
+_NARROW = {'a': 'ı', 'ı': 'ı', 'e': 'i', 'i': 'i', 'o': 'u', 'u': 'u', 'ö': 'ü', 'ü': 'ü'}
+_CAPS_SUFFIX = re.compile('([A-ZÇĞİÖŞÜ]{2,})([a-zçğıöşü]+)')
+
+
+def tidy_tokens(text):
+    """[start, end, text, lower case without circumflex, is a word]; a line end inside a wrapped sentence is no token"""
+    out = []
+    for m in _TIDY_TOKEN.finditer(text):
+        t, s = m.group(), m.start()
+        if t == '\n':
+            q = s + 1
+            while q < len(text) and text[q] in ' \t\r':
+                q += 1
+            if out and is_wrap(text, out[-1][1] if out[-1][4] else out[-1][0], q, s):
+                continue
+        out.append((s, s + len(t), t, tr_lower(t).translate(_CIRC_T), t[0] in UPCHAR or t[0] in UPPER))
+    return out
+
+
+def tidy_features(toks, i, stem, d, nxt):
+    """Features of "stem + d" (d: de da te ta) standing at token i; nxt: index of the token after it. Nothing beyond
+    the end of the sentence is looked at. tools/train_tidy.js trains with the JavaScript twin of this function."""
+    p1 = p2 = n1 = n2 = '^'
+    if i > 0 and toks[i - 1][3] not in _TIDY_ENDS:
+        p1 = toks[i - 1][3]
+        if i > 1 and toks[i - 2][3] not in _TIDY_ENDS:
+            p2 = toks[i - 2][3]
+    if nxt < len(toks):
+        n1 = toks[nxt][3]
+        if n1 not in _TIDY_ENDS and nxt + 1 < len(toks):
+            n2 = toks[nxt + 1][3]
+        if n1 == '\n':
+            n1 = '^'
+        if n2 == '\n':
+            n2 = '^'
+    harm = '1' if (last_vowel(stem) in 'aıou') == (d[1] == 'a') else '0'
+    k = harm + d[0] + ('1' if stem[-1] in _TIDY_HARD else '0')
+    e2, e3 = stem[-2:], stem[-3:]
+    c = str((1 if toks[i][2][0] in UPPER else 0) + (0 if p1 == '^' else 2))
+    return ['b', 'k' + k, 's' + stem, '3' + e3, '2' + e2, '4' + stem[-4:], 'l' + str(min(len(stem), 9)), 'n' + n1, 'm' + n1[:4],
+            'o' + n1[-3:], 'N' + n2, 'O' + n2[-3:], 'p' + p1, 'q' + p1[-3:], 'P' + p2, 'c' + c + harm,
+            'A' + stem + '|' + n1, 'B' + stem + '|' + p1, 'C' + e3 + '|' + n1[-3:], 'D' + e3 + '|' + n1, 'E' + e3 + '|' + p1[-3:],
+            'F' + p1 + '|' + n1, 'G' + e2 + k + n1[-2:], 'I' + stem + '|' + n2[-3:], 'J' + stem + '|' + p1[-2:]]
+
+
+def suffix_fits(name, suffix):
+    """Can this suffix follow this name (both lower case)? Vowel harmony, buffer letters, d/t; names in -l go their
+    own way (Kemal'e, Kemal'in)."""
+    if suffix not in _TIDY_SUFFIXES:
+        return False
+    v, c = last_vowel(name), name[-1]
+    sv = next(x for x in suffix if x in VOWELS)
+    if v != '-' and c != 'l':
+        if (v in 'aıou') != (sv in 'aıou'):
+            return False
+        if sv in 'ıiuü' and _NARROW[v] != sv:
+            return False
+    if c in VOWELS:
+        if suffix[0] in VOWELS:
+            return False
+    elif suffix[0] == 'y' or (suffix[0] == 'n' and suffix[1:2] != 'd'):
+        return False
+    if suffix[0] in 'dt':
+        return (c in _TIDY_HARD) == (suffix[0] == 't')
+    return True
+
+
 # byte -> character in the Turkish Windows code page; unassigned bytes become control characters, as browsers do it
 _CP1254 = [bytes([_b]).decode('cp1254', 'ignore') or chr(_b) for _b in range(256)]
 
@@ -327,6 +404,11 @@ class Harfiyen:
         # opt-in circumflex mode: plain lower-case form -> form with â î û
         self.circ = {f.translate(_CIRC_T): f for f in unpack_words(data.get('circ', ''))}
         self.circ_ask = {f.translate(_CIRC_T): f for f in unpack_words(data.get('circ_ask', ''))}
+        # opt-in tidy step (de/da, apostrophe): see tidy()
+        td = data.get('tidy')
+        self.tidy_weights = base64.b64decode(td['w']) if td else None
+        self.tidy_names = frozenset(unpack_words(td['names'])) if td else frozenset()
+        self.tidy_not = frozenset(unpack_words(td['not'])) if td else frozenset()
         b = data['bloom']
         self.known = Bloom(b['m'], b['k'], base64.b64decode(b['bits']))
         self.unsure_margin = data['unsure_margin']     # raise it (e.g. double) to mark more words ("strict")
@@ -701,3 +783,119 @@ class Harfiyen:
 
     def restore(self, text, force=False, circumflex=False):
         return self.analyze(text, force, circumflex)[0]
+
+    # ---- tidy
+    def tidy(self, text):
+        """Opt-in, after analyze: what a fast typist leaves out. Puts the separate word de/da apart ("bende geldim" ->
+        "ben de geldim"), joins the suffix ("ev de kaldim" -> "evde"), writes the apostrophe after a name ("Ankarada" ->
+        "Ankara'da"). Expects text whose Turkish letters are right. Returns (text, words); words as in analyze, start
+        and end being positions in the given text, but "restored" can be longer or shorter than the original. Where the
+        sentence does not decide, nothing changes."""
+        words = []
+        if not self.tidy_weights:
+            return text, words
+        toks = tidy_tokens(text)
+        skips = self._skip_spans(text)
+        wt = [(m.start(), m.end(), m.group()) for m in WORD.finditer(text)]
+        seg = self._segments(wt, [key_of(t[2]) for t in wt], sentences(text, wt))
+        english = {t[0] for t, g in zip(wt, seg) if g == 2}
+        si = 0
+        i = -1
+        while i + 1 < len(toks):
+            i += 1
+            s, e, w, lw, is_word = toks[i]
+            while si < len(skips) and skips[si][1] <= s:
+                si += 1
+            if (not is_word or s in english or (si < len(skips) and skips[si][0] < e) or any(c in APOS for c in w)
+                    or any(c in FOREIGN_LETTERS for c in key_of(w)) or (s > 0 and text[s - 1].isalpha())
+                    or (e < len(text) and text[e].isalpha()) or key_of(w) in self.user):
+                continue
+            nx = toks[i + 1] if i + 1 < len(toks) else None
+            r = None
+            unsure = False
+            alts = []
+            end = e
+            if (nx and text[e:nx[0]] == ' ' and nx[3] in _TIDY_PARTICLES and len(w) > 1 and lw not in _TIDY_PARTICLES
+                    and text[nx[1]:nx[1] + 1] not in ('-', "'", '’')):
+                # "ev de", "kitap ta"
+                hard = lw[-1] in _TIDY_HARD
+                odd = nx[3][0] == 't'
+                if odd and not hard:
+                    continue
+                z = self._tidy_score(toks, i, lw, 'd' + nx[3][1], i + 2)
+                upper = nx[2] != nx[3]
+                d = last_vowel(lw)
+                back = nx[3][1] == 'a' if d == '-' else d in 'aıou'
+                suffix = ('t' if hard else 'd') + ('a' if back else 'e')
+                apart = w + ' ' + (nx[2].replace('T', 'D') if upper else 'd' + nx[2][1])
+                glued = w + ("'" if w in self.tidy_names else '') + (suffix.upper() if upper else suffix)
+                strange = (w[0] in UPPER and not all(c in UPPER for c in w) and w not in self.tidy_names and i > 0
+                           and toks[i - 1][3] not in _TIDY_ENDS)      # a name not in the list
+                if z < -TIDY_JOIN and not strange:
+                    if w in self.tidy_names:          # "Selin de orada": a name keeps what was typed
+                        r = text[s:nx[1]]
+                        unsure = True
+                        alts = [glued]
+                    else:
+                        r = glued
+                        unsure = z > -TIDY_JOIN_SURE
+                        alts = [apart]
+                elif odd and z > TIDY_SPLIT:
+                    r = apart
+                    unsure = z < TIDY_SPLIT_SURE
+                    alts = [glued]
+                end = nx[1]
+                i += 1
+            else:
+                cut = self._name_cut(w)
+                named = w[:cut] + "'" + w[cut:]
+                if len(w) > 2 and lw[-2:] in _TIDY_PARTICLES:
+                    z = self._tidy_score(toks, i, lw[:-2], lw[-2:], i + 1)
+                    sep = w[:-2] + ' ' + {'T': 'D', 't': 'd'}.get(w[-2], w[-2]) + w[-1]
+                    if cut == len(w) - 2:
+                        r = sep if z > 0 else named
+                        alts = [named if z > 0 else sep]
+                        unsure = abs(z) < TIDY_SPLIT_SURE
+                    elif cut > 0:
+                        r = named
+                    elif z > TIDY_SPLIT:
+                        r = sep
+                        unsure = z < TIDY_SPLIT_SURE
+                        alts = [w]
+                    elif z > TIDY_ASK:
+                        r = w
+                        unsure = True
+                        alts = [sep]
+                elif cut > 0:
+                    r = named
+            if r is not None:
+                words.append({'start': s, 'end': end, 'original': text[s:end], 'restored': r, 'unsure': unsure,
+                              'level': 1 if unsure else 0, 'alternatives': alts})
+        out = []
+        pos = 0
+        for x in words:
+            out.append(text[pos:x['start']])
+            out.append(x['restored'])
+            pos = x['end']
+        return ''.join(out) + text[pos:], words
+
+    def _tidy_score(self, toks, i, stem, d, nxt):
+        """> 0: the particle "de" (also, too); < 0: the suffix "-de" (in, at)"""
+        w = self.tidy_weights
+        z = 0
+        for f in tidy_features(toks, i, stem, d, nxt):
+            v = w[feat_hash(f) & (len(w) - 1)]
+            z += v - 256 if v > 127 else v
+        return z
+
+    def _name_cut(self, w):
+        """Where the apostrophe of a name belongs ("Ankarada" -> 6), or 0"""
+        m = _CAPS_SUFFIX.fullmatch(w)
+        if m:
+            return len(m.group(1)) if m.group(2) in _TIDY_SUFFIXES else 0         # "TBMMnin"
+        if w[0] not in UPPER or w in self.tidy_not:
+            return 0
+        for n in range(len(w) - 1, 1, -1):
+            if w[:n] in self.tidy_names and suffix_fits(tr_lower(w[:n]), w[n:]):
+                return n
+        return 0

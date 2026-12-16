@@ -260,6 +260,11 @@
     var cl = unpackWords(data.circ || ''), ca = unpackWords(data.circ_ask || '');
     for (i = 0; i < cl.length; i++) this.circ.set(mapChars(cl[i], CIRC_PLAIN), cl[i]);
     for (i = 0; i < ca.length; i++) this.circAsk.set(mapChars(ca[i], CIRC_PLAIN), ca[i]);
+    /* opt-in tidy step (de/da, apostrophe): see tidy() */
+    var td = data.tidy;
+    this.tidyWeights = td ? b64decode(td.w) : null;
+    this.tidyNames = new Set(td ? unpackWords(td.names) : []);
+    this.tidyNot = new Set(td ? unpackWords(td.not) : []);
     this.known = new Bloom(data.bloom.m, data.bloom.k, b64decode(data.bloom.bits));
     this.unsureMargin = data.unsure_margin;                  /* raise it (e.g. double) to mark more words ("strict") */
     this.doubtMargin = Math.floor(data.unsure_margin / 4);   /* below this a context choice is close to a coin flip */
@@ -362,6 +367,62 @@
     if (this.exceptions.has(key)) return this.exceptions.get(key) === low;
     return this.known.has(key) && this._pattern(key) === low;
   };
+  /* ---- tidy: de/da and the apostrophe */
+  var TIDY_TOKEN = /[A-Za-zçğıöşüÇĞİÖŞÜâîûÂÎÛ]+(?:['’][A-Za-zçğıöşüÇĞİÖŞÜâîûÂÎÛ]+)?|[.!?,;:…"”“()\n]|[0-9]+/g;
+  var TIDY_PARTICLES = ['de', 'da', 'te', 'ta'], TIDY_HARD = 'fstkçşhp', TIDY_ENDS = '.!?…\n';
+  var TIDY_SUFFIXES = ('nin nın nun nün in ın un ün da de ta te dan den tan ten nda nde ndan nden a e ya ye na ne ı i u ü yı yi yu yü ' +
+    'nı ni nu nü la le yla yle daki deki taki teki ndaki ndeki dır dir dur dür tır tir tur tür').split(' ');
+  /* Scores are sums of weights, 16 = one unit of log odds. Below the first limit nothing changes, between the two the change is marked;
+   * between TIDY_ASK and TIDY_SPLIT the word stays ("oda") and is marked, the other spelling being offered ("o da"). */
+  var TIDY_ASK = -8, TIDY_SPLIT = 16, TIDY_SPLIT_SURE = 64, TIDY_JOIN = 80, TIDY_JOIN_SURE = 112;
+  /* [start, end, text, lower case without circumflex, is a word]; a line end inside a wrapped sentence is no token */
+  function tidyTokens(text) {
+    var out = [], m;
+    TIDY_TOKEN.lastIndex = 0;
+    while ((m = TIDY_TOKEN.exec(text)) !== null) {
+      var t = m[0], s = m.index;
+      if (t === '\n') {
+        var p = out[out.length - 1], q = s + 1;
+        while (q < text.length && ' \t\r'.indexOf(text[q]) >= 0) q++;
+        if (p && isWrap(text, p[4] ? p[1] : p[0], q, s)) continue;
+      }
+      out.push([s, s + t.length, t, mapChars(trLower(t), CIRC_PLAIN), UPCHAR[t[0]] !== undefined || UPPER.indexOf(t[0]) >= 0]);
+    }
+    return out;
+  }
+  /* Features of "stem + d" (d: de da te ta) standing at token i; next: index of the token after it. Nothing beyond the end of the
+   * sentence is looked at. tools/train_tidy.js trains with this very function. */
+  function tidyFeatures(toks, i, stem, d, next) {
+    var p1 = '^', p2 = '^', n1 = '^', n2 = '^';
+    if (i > 0 && TIDY_ENDS.indexOf(toks[i - 1][3]) < 0) { p1 = toks[i - 1][3]; if (i > 1 && TIDY_ENDS.indexOf(toks[i - 2][3]) < 0) p2 = toks[i - 2][3]; }
+    if (next < toks.length) {
+      n1 = toks[next][3];
+      if (TIDY_ENDS.indexOf(n1) < 0 && next + 1 < toks.length) n2 = toks[next + 1][3];
+      if (n1 === '\n') n1 = '^';
+      if (n2 === '\n') n2 = '^';
+    }
+    var v = lastVowel(stem), harm = ('aıou'.indexOf(v) >= 0) === (d[1] === 'a') ? 1 : 0;
+    var k = harm + d[0] + (TIDY_HARD.indexOf(stem[stem.length - 1]) >= 0 ? 1 : 0), e2 = stem.slice(-2), e3 = stem.slice(-3);
+    var c = (UPPER.indexOf(toks[i][2][0]) >= 0 ? 1 : 0) + (p1 === '^' ? 0 : 2);
+    return ['b', 'k' + k, 's' + stem, '3' + e3, '2' + e2, '4' + stem.slice(-4), 'l' + Math.min(stem.length, 9), 'n' + n1, 'm' + n1.slice(0, 4),
+      'o' + n1.slice(-3), 'N' + n2, 'O' + n2.slice(-3), 'p' + p1, 'q' + p1.slice(-3), 'P' + p2, 'c' + c + harm,
+      'A' + stem + '|' + n1, 'B' + stem + '|' + p1, 'C' + e3 + '|' + n1.slice(-3), 'D' + e3 + '|' + n1, 'E' + e3 + '|' + p1.slice(-3),
+      'F' + p1 + '|' + n1, 'G' + e2 + k + n1.slice(-2), 'I' + stem + '|' + n2.slice(-3), 'J' + stem + '|' + p1.slice(-2)];
+  }
+  /* Can this suffix follow this name (both lower case)? Vowel harmony, buffer letters, d/t; names in -l go their own way (Kemal'e, Kemal'in) */
+  function suffixFits(name, suffix) {
+    if (TIDY_SUFFIXES.indexOf(suffix) < 0) return false;
+    var v = lastVowel(name), c = name[name.length - 1], sv = '', open = VOWELS.indexOf(c) >= 0;
+    for (var i = 0; i < suffix.length && !sv; i++) if (VOWELS.indexOf(suffix[i]) >= 0) sv = suffix[i];
+    if (v !== '-' && c !== 'l') {
+      if (('aıou'.indexOf(v) >= 0) !== ('aıou'.indexOf(sv) >= 0)) return false;
+      if ('ıiuü'.indexOf(sv) >= 0 && { a: 'ı', 'ı': 'ı', e: 'i', i: 'i', o: 'u', u: 'u', 'ö': 'ü', 'ü': 'ü' }[v] !== sv) return false;
+    }
+    if (open ? VOWELS.indexOf(suffix[0]) >= 0 : (suffix[0] === 'y' || (suffix[0] === 'n' && suffix[1] !== 'd'))) return false;
+    if (suffix[0] === 'd' || suffix[0] === 't') return (TIDY_HARD.indexOf(c) >= 0) === (suffix[0] === 't');
+    return true;
+  }
+
   /* Put back Turkish letters garbled by a wrong code page ("yanlýþ", "TÃ¼rkÃ§e"). Returns {text, count}: count = characters repaired.
    * A step of its own, before analyze: it can change the length of the text.
    * ý þ ð are real letters in Icelandic or Czech, so they are only replaced when at least half of the different
@@ -570,6 +631,75 @@
     catch (e) { return new TextDecoder('windows-1254').decode(bytes); }
   }
 
+  Object.assign(Harfiyen.prototype, {
+    /* Opt-in, after analyze: what a fast typist leaves out. Puts the separate word de/da apart ("bende geldim" -> "ben de geldim"),
+     * joins the suffix ("ev de kaldim" -> "evde"), writes the apostrophe after a name ("Ankarada" -> "Ankara'da").
+     * Expects text whose Turkish letters are right. Returns {text, words}; words as in analyze, start and end being positions
+     * in the given text, but "restored" can be longer or shorter than the original. Where the sentence does not decide, nothing changes. */
+    tidy: function (text) {
+      var words = [], toks = tidyTokens(text), i, k, si = 0, skips = skipSpans(text), flags = {}, wt = [], m;
+      if (!this.tidyWeights) return { text: text, words: words };
+      WORD.lastIndex = 0;
+      while ((m = WORD.exec(text)) !== null) wt.push([m.index, m.index + m[0].length, m[0]]);
+      var seg = segments(wt, wt.map(function (t) { return keyOf(t[2]); }), sentences(text, wt));
+      for (i = 0; i < wt.length; i++) if (seg[i] === 2) flags[wt[i][0]] = true;
+      for (i = 0; i < toks.length; i++) {
+        var s = toks[i][0], e = toks[i][1], w = toks[i][2], lw = toks[i][3];
+        while (si < skips.length && skips[si][1] <= s) si++;
+        if (!toks[i][4] || flags[s] || (si < skips.length && skips[si][0] < e) || hasAny(w, APOS) || hasAny(keyOf(w), FOREIGN_LETTERS) ||
+          (s > 0 && isAlpha(text[s - 1])) || (e < text.length && isAlpha(text[e])) || this.user.has(keyOf(w))) continue;
+        var nx = toks[i + 1], z, r = null, unsure = false, alts = [], end = e;
+        if (nx && text.slice(e, nx[0]) === ' ' && TIDY_PARTICLES.indexOf(nx[3]) >= 0 && w.length > 1 && TIDY_PARTICLES.indexOf(lw) < 0 && !/^[-'’]/.test(text.slice(nx[1]))) {
+          /* "ev de", "kitap ta" */
+          var hard = TIDY_HARD.indexOf(lw[lw.length - 1]) >= 0, odd = nx[3][0] === 't';
+          if (odd && !hard) continue;
+          z = this._tidyScore(toks, i, lw, 'd' + nx[3][1], i + 2);
+          var upper = nx[2] !== nx[3], d = lastVowel(lw), back = d === '-' ? nx[3][1] === 'a' : 'aıou'.indexOf(d) >= 0;
+          var suffix = (hard ? 't' : 'd') + (back ? 'a' : 'e'), apart = w + ' ' + (upper ? nx[2].replace('T', 'D') : 'd' + nx[2][1]);
+          var glued = w + (this.tidyNames.has(w) ? "'" : '') + (upper ? suffix.toUpperCase() : suffix);
+          var strange = UPPER.indexOf(w[0]) >= 0 && !allUpper(w) && !this.tidyNames.has(w) && i > 0 && TIDY_ENDS.indexOf(toks[i - 1][3]) < 0;   /* a name not in the list */
+          if (z < -TIDY_JOIN && !strange) {
+            if (this.tidyNames.has(w)) { r = text.slice(s, nx[1]); unsure = true; alts = [glued]; }     /* "Selin de orada": a name keeps what was typed */
+            else { r = glued; unsure = z > -TIDY_JOIN_SURE; alts = [apart]; }
+          }
+          else if (odd && z > TIDY_SPLIT) { r = apart; unsure = z < TIDY_SPLIT_SURE; alts = [glued]; }
+          end = nx[1];
+          i++;
+        } else {
+          var cut = this._nameCut(w), part = w.length > 2 && TIDY_PARTICLES.indexOf(lw.slice(-2)) >= 0;
+          if (part) {
+            z = this._tidyScore(toks, i, lw.slice(0, -2), lw.slice(-2), i + 1);
+            var sep = w.slice(0, -2) + ' ' + (w[w.length - 2] === 'T' ? 'D' : w[w.length - 2] === 't' ? 'd' : w[w.length - 2]) + w[w.length - 1];
+            if (cut === w.length - 2) {
+              var ap = w.slice(0, cut) + "'" + w.slice(cut);
+              r = z > 0 ? sep : ap; alts = [z > 0 ? ap : sep]; unsure = Math.abs(z) < TIDY_SPLIT_SURE;
+            } else if (cut > 0) r = w.slice(0, cut) + "'" + w.slice(cut);
+            else if (z > TIDY_SPLIT) { r = sep; unsure = z < TIDY_SPLIT_SURE; alts = [w]; }
+            else if (z > TIDY_ASK) { r = w; unsure = true; alts = [sep]; }
+          } else if (cut > 0) r = w.slice(0, cut) + "'" + w.slice(cut);
+        }
+        if (r !== null) words.push({ start: s, end: end, original: text.slice(s, end), restored: r, unsure: unsure, level: unsure ? 1 : 0, alternatives: alts });
+      }
+      var out = '', pos = 0;
+      for (k = 0; k < words.length; k++) { out += text.slice(pos, words[k].start) + words[k].restored; pos = words[k].end; }
+      return { text: out + text.slice(pos), words: words };
+    },
+    /* > 0: the particle "de" (also, too); < 0: the suffix "-de" (in, at) */
+    _tidyScore: function (toks, i, stem, d, next) {
+      var f = tidyFeatures(toks, i, stem, d, next), w = this.tidyWeights, z = 0;
+      for (var j = 0; j < f.length; j++) { var v = w[featHash(f[j]) & (w.length - 1)]; z += v > 127 ? v - 256 : v; }
+      return z;
+    },
+    /* Where the apostrophe of a name belongs ("Ankarada" -> 6), or 0 */
+    _nameCut: function (w) {
+      var m = /^([A-ZÇĞİÖŞÜ]{2,})([a-zçğıöşü]+)$/.exec(w);
+      if (m) return TIDY_SUFFIXES.indexOf(m[2]) >= 0 ? m[1].length : 0;         /* "TBMMnin" */
+      if (UPPER.indexOf(w[0]) < 0 || this.tidyNot.has(w)) return 0;
+      for (var n = w.length - 1; n >= 2; n--) if (this.tidyNames.has(w.slice(0, n)) && suffixFits(trLower(w.slice(0, n)), w.slice(n))) return n;
+      return 0;
+    }
+  });
+
   function defaultData() {
     if (root && root.HARFIYEN_DATA) return root.HARFIYEN_DATA;
     if (typeof module !== 'undefined' && module.exports && typeof require === 'function') return require('./harfiyen-data.js');
@@ -581,6 +711,8 @@
     Harfiyen: Harfiyen,
     keyOf: keyOf,
     recase: recase,
+    _tidy: { tokens: tidyTokens, features: tidyFeatures, fits: suffixFits, suffixes: TIDY_SUFFIXES, particles: TIDY_PARTICLES, hash: featHash },   /* for tools/train_tidy.js */
+    tidy: function (text) { return engine().tidy(text); },
     decodeBytes: decodeBytes,
     repair: function (text) { return engine().repair(text); },
     restore: function (text, force, circumflex) { return engine().restore(text, force, circumflex); },

@@ -222,6 +222,35 @@
   {
    "in": "[buraya tikla](https://ornek.com/cok-guzel) sonra cik",
    "out": "[buraya tıkla](https://ornek.com/cok-guzel) sonra çık"
+  },
+  {
+   "in": "cok guzel oldu bende begendim",
+   "tidy": true,
+   "out": "çok güzel oldu ben de beğendim"
+  },
+  {
+   "in": "evde yoktum, okul da kaldim",
+   "tidy": true,
+   "out": "evde yoktum, okulda kaldım"
+  },
+  {
+   "in": "Ahmetin arabasi Istanbulda, Selin de orada",
+   "tidy": true,
+   "out": "Ahmet'in arabası İstanbul'da, Selin de orada"
+  },
+  {
+   "in": "TBMMnin karari",
+   "tidy": true,
+   "out": "TBMM'nin kararı"
+  },
+  {
+   "in": "kitapta yaziyor, hemde kac kere",
+   "tidy": true,
+   "out": "kitapta yazıyor, hem de kaç kere"
+  },
+  {
+   "in": "bende geliyorum",
+   "out": "bende geliyorum"
   }
  ]
 }

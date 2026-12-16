@@ -148,6 +148,9 @@ data = {
     'circ_ask': pack_words(circ_ask),
     'bloom': {'m': mbits, 'k': k, 'bits': base64.b64encode(bytes(bits)).decode('ascii')},
 }
+if os.path.exists(W + '/model/tidy.json'):      # opt-in tidy step (tools/train_tidy.js)
+    with open(W + '/model/tidy.json', encoding='utf-8') as f:
+        data['tidy'] = json.load(f)
 text = json.dumps(data, ensure_ascii=False, separators=(',', ':'))
 out_py = EXP_OUT or os.path.join(ROOT, 'python', 'harfiyen', 'harfiyen-data.json')
 out_js = os.path.join(ROOT, 'js', 'harfiyen-data.js')

@@ -90,6 +90,7 @@
     <input type="file" id="file" accept=".srt,.vtt,.sub,.txt,text/plain" hidden>
     <label class="chk"><input type="checkbox" id="force"> Türkçe harfli cümleleri de düzelt</label>
     <label class="chk" title="hâlâ, kâğıt, rüzgâr, millî: şapkalı yazılışı yaygın olan kelimeler şapkalı yazılır; hala/hâlâ gibi iki anlamlılar yalnızca sarıyla gösterilir"><input type="checkbox" id="circ"> Şapkalı harfler (hâlâ, kâğıt)</label>
+    <label class="chk" title="Hızlı yazarken atlananlar: bende geldim → ben de geldim, okul da kaldım → okulda kaldım, Ankarada → Ankara'da. Emin olunamayan yerler sarıyla işaretlenir."><input type="checkbox" id="tidy"> de/da ve kesme işareti (Ankara'da)</label>
     <label class="chk" title="Daha çok kelime sarıyla işaretlenir; gözden kaçan hata azalır"><input type="checkbox" id="strict"> Daha çok işaretle</label>
     <span id="stat"><span id="done"></span><span id="sep" hidden> · </span><button type="button" id="walk" title="Sıradaki emin olunamayan kelimeye git" hidden></button></span>
   </div>
@@ -113,7 +114,7 @@
 (function () {
   'use strict';
   var $ = function (id) { return document.getElementById(id); };
-  var inp = $('in'), out = $('out'), stat = $('stat'), words = $('words'), force = $('force'), circ = $('circ'), strict = $('strict');
+  var inp = $('in'), out = $('out'), stat = $('stat'), words = $('words'), force = $('force'), circ = $('circ'), strict = $('strict'), tidy = $('tidy');
   var menu = $('menu'), menuFor = null;   // menuFor: index (in last.words) of the word whose list is open
   var spans = [], walkAt = -1;            // spans: one per entry of last.words; walkAt: the word visited or changed last
   var armed = false;                      // true while the user is going through the words (Tab then goes on from walkAt even if the focus got lost)
@@ -127,11 +128,26 @@
   words.value = store('harfiyen.words') || '';
   circ.checked = store('harfiyen.circ') === '1';
   strict.checked = store('harfiyen.strict') === '1';
+  tidy.checked = store('harfiyen.tidy') === '1';
   function choices(w) {            // spellings a word can be switched between
+    if (w.choices) return w.choices;   // a place of the de/da step: spellings of different length
     var list = [w.restored];
     w.alternatives.forEach(function (a) { var r = harfiyen.recase(w.original, a); if (list.indexOf(r) < 0) list.push(r); });
     if (list.indexOf(w.original) < 0) list.push(w.original);
     return list;
+  }
+  function withTidy(res, typed) {  // lays the places found by engine.tidy over the word list of engine.analyze (same positions)
+    var list = res.words.slice();
+    engine.tidy(res.text).words.forEach(function (t) {
+      var under = list.filter(function (w) { return w.start < t.end && w.end > t.start; }), ch = [t.restored];
+      t.alternatives.concat([res.text.slice(t.start, t.end)]).forEach(function (a) { if (ch.indexOf(a) < 0) ch.push(a); });
+      var unsure = t.unsure, level = t.level;
+      under.forEach(function (w) { if (w.unsure) { unsure = true; level = Math.max(level, w.level); if (w.start === t.start && w.end === t.end) choices(w).forEach(function (a) { if (ch.indexOf(a) < 0) ch.push(a); }); } });
+      list = list.filter(function (w) { return under.indexOf(w) < 0; });
+      list.push({ start: t.start, end: t.end, original: typed.slice(t.start, t.end), restored: t.restored, unsure: unsure, level: level, alternatives: t.alternatives, choices: ch });
+    });
+    list.sort(function (a, b) { return a.start - b.start; });
+    return { text: res.text, words: list };
   }
   function current() {             // output text with the user's picks applied
     var t = last.text, res = '', pos = 0;
@@ -187,6 +203,7 @@
     var fixed = engine.repair(inp.value);   // letters garbled by a wrong code page first; the word positions below are those of the repaired text
     repaired = fixed.count;
     last = engine.analyze(fixed.text, force.checked, circ.checked);
+    if (tidy.checked) last = withTidy(last, fixed.text);
     var keep = {}, kept = {};
     last.words.forEach(function (w) {
       var k = w.start + ':' + w.original;
@@ -207,6 +224,7 @@
   force.addEventListener('change', run);
   circ.addEventListener('change', function () { store('harfiyen.circ', circ.checked ? '1' : '0'); run(); });
   strict.addEventListener('change', function () { store('harfiyen.strict', strict.checked ? '1' : '0'); run(); });
+  tidy.addEventListener('change', function () { store('harfiyen.tidy', tidy.checked ? '1' : '0'); run(); });
   words.addEventListener('input', function () { store('harfiyen.words', words.value); later(); });
   function wordSpan(i) { return spans[i]; }
   function unsureAt(i) { return spans[i].className.split(' ').indexOf('u') >= 0; }
@@ -233,6 +251,7 @@
   function offer(i) {              // after a choice: the tag under the word; it goes away by itself, on a click elsewhere, on Escape or Tab
     var r = spans[i].getBoundingClientRect(), vw = Math.min(document.documentElement.clientWidth, out.getBoundingClientRect().right);   // stay inside the text column
     clearTimeout(alwaysTimer);
+    if (/[ '’]/.test(spans[i].textContent)) return;   // "ben de", "Ankara'da": not a single word, the dictionary cannot keep it
     alwaysFor = spans[i].textContent;
     always.textContent = 'hep böyle yaz'; always.disabled = false;
     always.title = '"' + alwaysFor + '" kişisel sözlüğe eklenir; bu kelime hep böyle yazılır';

@@ -87,7 +87,33 @@ for i in diff_rep[:5]:
 for m, name in ((0, 'Turkish read as Western Windows'), (1, 'UTF-8 read as Windows'), (2, 'UTF-8 read as Latin-1'), (4, 'correct text')):
     idx = [i for i in range(len(garbled)) if i % 5 == m]
     print(f'  {name}: sentence repaired exactly {100 * sum(pyr[i][0] == src[i] for i in idx) / len(idx):.2f}%')
+# tidy(): restored hasty sentences (de/da glued on, no apostrophes), suffixes torn off, untouched sentences, capitals, the odd inputs above
+import re
+hasty = []
+for i, s in enumerate(src[:N]):
+    m = i % 5
+    if m == 0: t = h.restore(asciify(re.sub("(?<=[a-zçğıöşü])( (?=d[ea]( |$))|['’])", '', s)))
+    elif m == 1: t = re.sub('(?<=[a-zçğıöşü]{2})(?=[dt][ea]( |$))', ' ', s)
+    elif m == 2: t = s
+    elif m == 3: t = s.replace("'", '').upper()
+    else: t = py[i][0]
+    hasty.append(t)
+def rows(words): return [[x['start'], x['end'], x['original'], x['restored'], x['unsure'], x['level'], x['alternatives']] for x in words]
+pyt = [[o, rows(words)] for o, words in map(h.tidy, hasty)]
+with tempfile.TemporaryDirectory() as d:
+    with open(d + '/in.json', 'w', encoding='utf-8') as f:
+        json.dump(hasty, f, ensure_ascii=False)
+    with open(d + '/run.js', 'w') as f:
+        f.write('''const h=require(process.argv[2]);const fs=require('fs');
+fs.writeFileSync(process.argv[4],JSON.stringify(JSON.parse(fs.readFileSync(process.argv[3],'utf8')).map(t=>{const r=h.tidy(t);return [r.text,r.words.map(x=>[x.start,x.end,x.original,x.restored,x.unsure,x.level,x.alternatives])];})));''')
+    subprocess.run(['node', d + '/run.js', os.path.join(ROOT, 'js', 'harfiyen.js'), d + '/in.json', d + '/out.json'], check=True)
+    with open(d + '/out.json', encoding='utf-8') as f:
+        jst = json.load(f)
+diff_tidy = [i for i in range(len(hasty)) if pyt[i][0] != jst[i][0] or (all(ord(c) < 0x10000 for c in hasty[i]) and pyt[i] != jst[i])]
+print(f'tidy: inputs {len(hasty)}  with changes {sum(bool(p[1]) for p in pyt)}  differences {len(diff_tidy)}')
+for i in diff_tidy[:5]:
+    print(' IN ', hasty[i]); print(' PY ', pyt[i]); print(' JS ', jst[i])
 print(f'inputs {len(inputs)}  text differences {len(diff_text)}  word-list differences {len(diff_words)} (of {len(bmp)} compared)')
 for i in (diff_text + diff_words)[:5]:
     print(' IN ', inputs[i]); print(' PY ', py[i]); print(' JS ', jsout[i])
-sys.exit(1 if diff_text or diff_words or diff_rep else 0)
+sys.exit(1 if diff_text or diff_words or diff_rep or diff_tidy else 0)
